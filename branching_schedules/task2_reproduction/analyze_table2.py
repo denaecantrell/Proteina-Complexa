@@ -4,7 +4,7 @@ import ast, glob, os, sys
 import pandas as pd
 
 REPO = os.path.expanduser("~/Proteina-Complexa")
-OUT = os.path.expanduser("~/Proteina-Complexa/branching_schedules/results")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 
 # paper Tab. 2, Complexa "Self" column, mean over 19 targets
 PAPER_UNIQUE, PAPER_TIME = 9.10, 15.6

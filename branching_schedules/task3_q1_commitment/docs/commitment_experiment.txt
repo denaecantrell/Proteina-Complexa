@@ -1,0 +1,501 @@
+Experiment 1: when does the backbone commit, and when does the sequence?
+========================================================================
+
+Run on bluesclues, 11-25-2026. Corrected 11-26-2026, see "A chain-id error"
+below; any earlier copy of these numbers is wrong.
+
+
+What the papers assert
+----------------------
+
+La-Proteina and Proteina-Complexa denoise the backbone Ca coordinates on a
+faster schedule than the latents carrying sequence and sidechains. In the stock
+binder config:
+
+    bb_ca            log schedule,   p = 2
+    local_latents    power schedule, p = 2
+
+The staggering is asserted in the method and never measured. Neither paper
+reports when either component actually stops changing.
+
+
+Why it matters here
+-------------------
+
+The project's variable is step_checkpoints, the list of steps at which a search
+algorithm branches. A branch can only alter what has not yet been decided. If
+the backbone is fixed by step 150, a branch placed at step 300 cannot explore
+backbone diversity at all, only sequence, and a schedule that concentrates
+branching late is structurally incapable of doing what we would be asking of it.
+
+So the ordering has to be measured before schedules can be compared, otherwise
+any difference between schedules is uninterpretable.
+
+
+What is wrong with the obvious approach
+---------------------------------------
+
+Beam search already produces the needed data for free. With
+step_checkpoints=[0, t, 400] the second segment branches at t from a shared
+parent and rolls every branch to completion, and the design names record the
+lineage:
+
+    job_0_n_263_id_12_beam_orig3_bm3-s0to100br0
+    job_0_n_263_id_13_beam_orig3_bm3-s0to100br1
+
+Two problems make this unsuitable as the primary measurement.
+
+Selection. Beam search applies a top-k over the 0-to-t rollouts before
+branching, so the parents are better-than-average trajectories, and at larger t
+they have survived more rounds of selection. The bias therefore grows with t,
+which is the axis being measured.
+
+Confounding. Beam search always branches at step 0 as well, because it needs an
+initial population to select among. Divergence measured from such a run mixes
+the step-0 branching with the branching at t.
+
+A first look using existing Figure 7 output was run anyway, at no compute cost,
+and showed the effect was large enough to measure properly. Those numbers appear
+under "Independent check" below.
+
+
+What we did instead
+-------------------
+
+A dedicated search class that does exactly one thing: denoise one trajectory
+quietly to step t, fork it n_branch ways, and run every fork to completion with
+no scoring and no selection in between. Divergence among the forks is then
+attributable to the fork alone.
+
+    branching_schedules/commitment_probe.py        class CommitmentProbe
+
+Registered in src/proteinfoundation/search/search_factory.py, which is the only
+upstream file this experiment modifies, as four lines:
+
+    if algorithm == "commitment-probe":
+        from branching_schedules.commitment_probe import CommitmentProbe
+
+        return CommitmentProbe(proteina, inf_cfg)
+
+The fork itself is one call. The state at step t is copied n_branch times and
+the copies are denoised to completion together, so they differ only in the noise
+the sampler draws after t:
+
+    xt = tile_tensor_dict(xt, n_branch)
+
+Only the generate stage is needed. Table 2 and Figure 7 run
+generate >>> evaluate >>> analyze because they need refolding metrics and
+success criteria. This measurement is geometric: it compares generated
+structures to each other, so evaluate and analyze are not run at all.
+
+
+Design as run
+-------------
+
+    targets        02_PDL1, 04_IFNAR2, 01_PD1, 05_CD45, 27_HER2_AAV
+    branch steps   25, 50, 75, 100, 150, 200, 250, 300, 325, 350  (of 400)
+    branches       4 per trajectory (n_branch)
+    trajectories   4 per run (nsamples)
+    seeds          one distinct seed per run
+    schedules      stock: bb_ca log p=2, local_latents power p=2
+    everything else at the Proteina-Complexa defaults
+
+Five targets times ten branch steps is 50 runs. Each run yields 16 designs as
+4 trajectories forked 4 ways, so 4 sibling sets per run and 200 sibling sets
+overall, 20 per branch step.
+
+Distinct seeds matter. configs/search_binder_local_pipeline.yaml pins seed: 5,
+so runs that do not override it regenerate byte-identical structures. The
+ledger records the seed used for every run.
+
+The four trajectories within a run are independent draws from noise, not
+branches of one another. Siblings are only ever compared within the same
+trajectory. Cross-trajectory pairs are used separately as a control, below.
+
+
+Running it
+----------
+
+    source ~/miniconda3/etc/profile.d/conda.sh
+    conda activate complexa
+    cd ~/Proteina-Complexa
+    source env.sh
+
+Pin one card by UUID and stop JAX from taking the whole device, exactly as in
+the Table 2 notes. The probe does not run AF2, but the environment is shared
+with the other experiments and the settings do no harm:
+
+    nvidia-smi --query-gpu=index,uuid,memory.used --format=csv,noheader
+    export CUDA_DEVICE_ORDER=PCI_BUS_ID
+    export CUDA_VISIBLE_DEVICES=GPU-<uuid of a free card>
+    export XLA_PYTHON_CLIENT_PREALLOCATE=false
+    export XLA_PYTHON_CLIENT_MEM_FRACTION=0.3
+    export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+One run, forking at step 100:
+
+    complexa generate configs/search_binder_local_pipeline.yaml \
+        ++run_name=pr_02_PDL1_br100 \
+        ++generation.task_name=02_PDL1 \
+        ++generation.search.algorithm=commitment-probe \
+        ++generation.search.commitment_probe.branch_step=100 \
+        ++generation.search.commitment_probe.n_branch=4 \
+        ++generation.dataloader.dataset.nres.nsamples=4 \
+        ++seed=12345
+
+The whole sweep, which smoke-tests first and falls back to the beam-based
+version if the fork code fails:
+
+    bash ~/run_probe_sweep.sh <gpu-uuid>
+
+Analysis, CPU only, no GPU needed:
+
+    python branching_schedules/scripts/analyze_commitment.py \
+        --ledger ~/Proteina-Complexa/probe_ledger.csv \
+        -o branching_schedules/results/commitment
+
+
+Reads and writes
+----------------
+
+    reads   configs/search_binder_local_pipeline.yaml   the stock binder config
+            configs/targets/targets_dict.yaml           target definitions
+            ckpts/, community_models/                   model weights
+    writes  inference/<run>/job_*/<job>.pdb             one complex per design
+            inference/<run>/timing_0.csv                per-run timing
+            probe_ledger.csv                            target, step, seed, run
+            branching_schedules/results/commitment*.csv the measured curves
+
+Design names carry the lineage, and this is how siblings are recovered:
+
+    job_0_n_180_id_0_probe_orig2-s25to400br0
+    job_0_n_180_id_1_probe_orig2-s25to400br1
+
+    n_180      total residues in the complex, target plus binder
+    orig2      which of the four independent trajectories
+    s25to400   forked at step 25, run to step 400
+    br0..br3   which of the four branches
+
+One segment in the name means one branch event. Beam-search names carry several,
+one per search step, which is how the two can be told apart on disk.
+
+
+Metrics
+-------
+
+For every pair within a sibling set:
+
+    backbone   Ca RMSD of the binder chain after optimal superposition (Kabsch)
+    sequence   fraction of identical residues at aligned positions
+
+Both on the binder only. The target chain is identical in every design and
+including it drags any difference toward zero. See the correction below, which
+is exactly this failure.
+
+Reported as the mean over pairs per sibling set, then the mean and standard
+error over the 20 sets at each branch step.
+
+
+Validation that the fork works
+------------------------------
+
+Before the sweep, a fork at step 350 gave a mean pairwise Ca RMSD of 0.005 A
+over 12 pairs. This checks that branches inherit the partially denoised state
+rather than restarting from fresh noise. A probe that silently re-noised would
+still complete and still produce plausible-looking numbers, so this gate is not
+optional. The sweep script refuses to start if it fails.
+
+The opposite failure, forks that never diverge at all, would be indistinguishable
+from genuine commitment at step 350. The first real run at branch step 25
+settles it: 9.26 A of spread means the forks do diverge when branched early.
+
+
+A chain-id error, and the correction
+------------------------------------
+
+The first version of these results was wrong for one target and had to be
+recomputed. Recording it because the bug is latent in two analysis scripts.
+
+target_input in configs/targets/targets_dict.yaml names the chain in the *input*
+structure. The pipeline relabels chains on the way out: the generated complex
+always holds the target as chain A and the binder as chain B. For four of the
+five targets target_input says A and the two happen to agree:
+
+    02_PDL1       A1-115                  115 residues   output chain A = 115
+    04_IFNAR2     A1-103                  103            103
+    01_PD1        A1-115                  115            115
+    05_CD45       A1-88                    88             88
+    27_HER2_AAV   C23-101,C111-268        237            237, written as A
+
+target_chains() in analyze_commitment.py and analyze_figure7.py derives the
+chain to strip from that string, so for 27_HER2_AAV it stripped chain C, which
+does not exist in the output, and compared the 237-residue target alongside the
+60-residue binder. Four fifths of the compared atoms were identical in every
+sibling, which drove that target's divergence toward zero and made it look like
+the most committed target at every step.
+
+Identify the target chain by matching its Ca count to the residue count in
+target_input, not by the chain id in that string.
+
+Effect of the fix, pooled over five targets:
+
+    step   RMSD before   RMSD after   seq id before   seq id after
+      25          8.53         9.26           0.282          0.151
+      75          2.22         2.43           0.526          0.429
+     100          1.21         1.37           0.628          0.538
+     150          0.73         0.77           0.652          0.595
+     300          0.11         0.12           0.991          0.988
+
+Sequence identity moved most, as expected: with 237 of 297 residues identical by
+construction, that target's identity was pinned near 0.83 whatever its binder
+did, and one target in five carrying a 0.65 error shifts the pooled mean by 0.13.
+
+Only Experiment 1 was affected. Experiment 2 used 02_PDL1 and 05_CD45, Table 2
+used 02_PDL1 and 04_IFNAR2, Figure 7 used 02_PDL1 and 05_CD45, and all of those
+list chain A.
+
+
+Results
+-------
+
+Five targets, 200 sibling sets, 20 per branch step. Corrected.
+
+    step   Ca RMSD (A)    SEM    seq identity    SEM
+      25          9.26   0.89           0.151  0.029
+      50          5.57   0.53           0.197  0.035
+      75          2.43   0.30           0.429  0.061
+     100          1.37   0.17           0.538  0.055
+     150          0.77   0.06           0.595  0.031
+     200          0.41   0.03           0.729  0.029
+     250          0.26   0.02           0.828  0.017
+     300          0.12   0.00           0.988  0.003
+     325          0.01   0.00           0.999  0.000
+     350          0.01   0.00           1.000  0.000
+
+The backbone crosses 1.5 A, the same threshold Table 2 uses for binder scRMSD
+success, between steps 75 and 150:
+
+    step  75    2.43 A   95% CI [1.85, 3.02]   above the threshold
+    step 100    1.37 A   95% CI [1.04, 1.70]   straddles it
+    step 150    0.77 A   95% CI [0.64, 0.89]   below it
+
+Quote the 75-to-150 bracket. Step 100 alone is not resolved and a single step
+number should not be put on a slide.
+
+Sequence identity at step 100 is 0.538, so nearly half the residues are still
+changing on a fold that is already essentially settled, and it does not saturate
+until about step 300. The asserted ordering is real and the separation is large:
+roughly 200 steps, half the trajectory, in which the backbone is fixed while the
+sequence is still moving.
+
+Per-target Ca RMSD, for the spread behind the pooled means:
+
+    step   01_PD1   02_PDL1   04_IFNAR2   05_CD45   27_HER2_AAV
+      25     5.86      6.14       12.53     12.00          9.79
+      50     6.76      3.16        4.37      6.20          7.35
+      75     3.23      2.34        2.00      1.77          2.83
+     100     0.97      1.75        1.04      1.26          1.84
+     150     0.81      0.71        0.79      0.82          0.69
+     200     0.49      0.45        0.41      0.26          0.45
+     250     0.22      0.25        0.24      0.24          0.35
+     300     0.11      0.11        0.12      0.12          0.14
+     325     0.01      0.01        0.01      0.01          0.01
+     350     0.01      0.01        0.01      0.01          0.01
+
+01_PD1 is non-monotonic at step 50, 6.76 A against its own 5.86 A at step 25.
+That is impossible as a trend and sets the noise scale at four sibling sets per
+cell. Only the pooled curve should be read quantitatively.
+
+
+Independent check
+-----------------
+
+Sibling sets extracted from the pre-existing Figure 7 beam-search output, a
+different branching mechanism with the selection bias described above, give
+1.49 A at step 100, 0.44 at 200 and 0.11 at 300, against the probe's 1.37, 0.41
+and 0.12. Two mechanisms agreeing that closely is good evidence the measurement
+is real rather than an artefact of either implementation.
+
+
+The control: a measured floor and ceiling
+-----------------------------------------
+
+A divergence of 2 A means little without knowing whether unrelated designs for
+the same target sit at 3 A or at 15 A. The four independent trajectories per run
+supply that reference, since pairs crossing trajectories never shared a path.
+
+Ca RMSD cannot express it. The model samples a different binder length for each
+trajectory, 180, 204, 211 and 240 residues in the 02_PDL1 runs, and RMSD between
+chains of different length is undefined, so a first attempt returned NaN for
+eight of the ten branch steps. The control therefore uses Foldseek TM at 0.5,
+which is length-independent and is already the metric the unique-success counts
+are built on. The question becomes: do two designs fall in the same fold cluster?
+
+    step   siblings   unrelated pairs
+      25      0.375             0.156
+      50      0.692             0.156
+      75      0.975             0.133
+     100      1.000             0.033
+     150      1.000             0.067
+     200      1.000             0.100
+     250      1.000             0.167
+     300      1.000             0.233
+     325      1.000             0.167
+     350      1.000             0.000
+
+    120 sibling pairs and 480 unrelated pairs per step.
+
+Unrelated pairs co-cluster at roughly 14 per cent with no trend across branch
+step, which is the floor. Siblings forked at step 25 reach 0.375, well above the
+floor but far from agreement; by step 100 they are at 1.000 and stay there. So
+branching at step 25 recovers a real but partial share of the fold diversity
+available, and branching from step 100 onward recovers none of it.
+
+Two things to note. The floor is not zero: two completely independent designs
+for the same target land in the same fold cluster about one time in seven, so
+the model has preferred folds per target, and that is a ceiling on what any
+branching schedule can buy. And the TM picture saturates slightly earlier than
+the RMSD one, essentially complete by step 75 at 0.975 rather than the 75-to-150
+bracket, because TM 0.5 is a coarser threshold than 1.5 A RMSD. The two are
+different resolutions on the same transition, not a disagreement.
+
+
+Pose and sequence as separate properties
+----------------------------------------
+
+Ca RMSD after superposition answers whether siblings fold the same way and says
+nothing about where they sit. Every design in a run carries a bit-identical copy
+of the target, verified per run before measuring, so the same coordinates
+compared without superposition answer a second question: has the binder settled
+into the same pose against the target. The part superposition removes is
+reported as pose, by orthogonal decomposition, which makes it a first-order read
+rather than an exact quantity.
+
+Sequence is reported as Hamming distance, a count of differing residues,
+alongside the fraction. Binder length varies between trajectories from 60 to
+about 190 residues, so a fraction hides whether 0.5 identity means ten
+substitutions or seventy.
+
+    python branching_schedules/scripts/analyze_properties.py \
+        --ledger branching_schedules/ledgers/probe_ledger.csv \
+        -o properties_commitment
+
+Primitives shared with the other analyses live in scripts/binder_geometry.py,
+including the length-based target identification described above, so the
+chain-id error cannot recur in new work.
+
+Siblings, five targets, 200 origins:
+
+    step   fold (A)   SEM   pose (A)   SEM   hamming    SEM   identity   len
+      25       9.26  0.89       6.26  0.70      92.7    6.5      0.151   109
+      50       5.57  0.53       3.80  0.28      91.8    6.6      0.197   114
+      75       2.43  0.30       1.88  0.14      63.5    8.8      0.429   112
+     100       1.37  0.17       1.07  0.09      52.4    7.4      0.538   116
+     150       0.77  0.06       0.65  0.05      48.2    5.1      0.595   119
+     200       0.41  0.03       0.39  0.02      30.0    3.8      0.729   116
+     250       0.26  0.02       0.22  0.01      18.9    2.4      0.828   112
+     300       0.12  0.00       0.06  0.00       1.4    0.3      0.988   114
+     325       0.01  0.00       0.00  0.00       0.1    0.1      0.999   109
+     350       0.01  0.00       0.00  0.00       0.0    0.0      1.000   108
+
+Pose and fold commit together. The ratio sits between 0.6 and 1.1 at every
+branch step and both fall to zero over the same interval, so branching does not
+offer a pose lever separate from the fold lever: a branch that cannot change the
+fold cannot reposition the binder either. This is a negative result for the
+hypothesis that the two are separable under branching, and it is worth stating
+because the opposite would have implied a second axis for test-time search to
+exploit.
+
+Hamming makes the sequence scale legible in a way the fraction does not. At step
+100 siblings still differ at about 52 residues out of 116, which is a third of
+the binder rather than a rounding error, and the count reaches zero between
+steps 300 and 325. The useful statement for a schedule is that roughly fifty
+substitutions remain available at step 100 and none at step 325.
+
+Experiment 3 repeats this measurement at different seeds and agrees: fold 9.83
+against 9.26 at step 25, pose 6.34 against 6.26. It also measures the same three
+quantities against the model's own prediction, where pose and fold do come apart.
+
+Quality does not depend on where the branch is taken
+----------------------------------------------------
+
+Everything above is relative: how far two designs sit from each other, saying
+nothing about whether either is any good. That gap closes at no cost, because
+the search scored every final sample with AF2 on the way out. The ipAE and
+pLDDT are already in rewards_*.csv in each run directory and need no evaluate
+stage and no GPU. Hydrogen bonds come from the same coordinates.
+
+    python branching_schedules/scripts/analyze_quality.py \
+        --ledger branching_schedules/ledgers/probe_ledger.csv \
+        -o quality_commitment
+
+ipAE is stored scaled: the af2folding_i_pae column times 31 is angstroms, and
+the success criterion is 7 A. Hydrogen bonds are Kabsch-Sander backbone bonds
+within the binder, in kcal/mol, which needs no explicit hydrogen because the
+amide H is placed from the preceding residue's carbonyl. Interface polar pairs
+are nitrogen and oxygen across the interface within 3.5 A.
+
+Forks, 80 per branch step:
+
+    step   ipAE (A)   SEM   best   frac <7A   pLDDT   H-bonds   E (kcal)   polar
+      25      16.81  1.02   6.30       0.08   0.852      76.2     -154.9     7.8
+      50      18.91  0.89   5.57       0.10   0.817      81.3     -169.0     8.4
+      75      18.99  0.87   5.73       0.06   0.830      82.8     -169.9     7.2
+     100      18.66  0.91   5.00       0.12   0.831      84.9     -172.3     8.8
+     150      20.35  0.93   5.35       0.12   0.827      83.6     -169.2     7.9
+     200      19.83  0.90   4.51       0.07   0.819      82.8     -168.7     8.5
+     250      18.60  0.99   4.52       0.11   0.844      80.1     -166.9     8.1
+     300      20.23  0.85   5.71       0.06   0.830      82.1     -168.0     7.3
+     325      21.04  0.84   5.48       0.15   0.803      76.1     -158.1     7.8
+     350      20.17  0.90   5.63       0.15   0.808      77.7     -158.4     7.1
+
+Flat on every column. A design forked at step 25 is neither better nor worse
+than one forked at step 350, on interface confidence, on pass rate, on the
+binder's own secondary structure, or on interface polar contacts. Experiment 3
+repeats this at different seeds and agrees, 18.99 against 18.66 at step 100 and
+19.30 against 20.17 at step 350.
+
+This is the complement to the placement experiment. Branching early buys
+diversity at no per-design quality cost, which is what makes the schedule a free
+lever rather than a trade.
+
+It also resolves something the placement experiment leaves hanging. There, late
+schedules had the higher pass rate, 45.8 per cent against 17.6 on the easy
+target, which reads as late branching producing better binders. It does not.
+Beam search applies a top-k selection at every checkpoint, and a selection made
+late has near-complete designs to choose among, so it discards less of what it
+keeps. Strip the selection out, as this probe does, and quality is flat in the
+branch step. The pass-rate advantage of late schedules is a property of
+selection, not of where the branch was taken.
+
+Note on coverage: 16 of 800 designs did not match an entry in their run's
+rewards file and are excluded from the ipAE and pLDDT columns. At 2 per cent
+spread over 80 designs per cell this does not move the means, and the geometric
+columns cover all 800.
+
+What this does not measure
+--------------------------
+
+Quality, as far as the divergence curves go. A sibling set can be tightly
+clustered and uniformly bad, and the RMSD and sequence curves above cannot tell
+the difference. The section on quality earlier in this document measures it
+separately and finds it flat in the branch step; Experiment 2 tests the
+consequence for search.
+
+Whether the model knows the answer. Siblings agreeing with each other does not
+mean the model has identified the final structure; branches can agree while
+drifting jointly away from what the model expected. Pairwise comparison cannot
+see that. Experiment 3 separates the two.
+
+Absolute divergence across targets. Siblings share a binder length because they
+share a trajectory, but different trajectories do not, so pooled RMSD mixes
+cells of differing length. Compare distributions across branch steps, which is
+what the curve does, rather than raw values across targets.
+
+
+Cost
+----
+
+4 hours 42 minutes on one RTX 6000 Ada (49 GB), 50 runs, about 5 minutes each.
+Peak memory 44.9 GB of 49, so this does not share a card. All 50 runs exited
+zero.

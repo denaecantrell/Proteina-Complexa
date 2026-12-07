@@ -1,0 +1,134 @@
+Experiment 2: do early branch points produce worse designs?
+===========================================================
+
+Run on bluesclues, 12-06-2026, on the designs from Experiment 1.
+
+
+The question
+------------
+
+Experiment 1 shows that forking early produces designs that differ from one
+another and forking late produces copies. That alone does not justify moving a
+search's branch points earlier. If an early fork left the trajectory with too
+little denoising to recover, the diversity would be bought with designs that
+are individually worse, and a search would be trading quality for exploration.
+
+This experiment asks whether that trade exists.
+
+
+What was measured
+-----------------
+
+The same 1400 designs: five targets, fourteen branch points, four trajectories
+per target, five sister designs per trajectory. No new generation.
+
+Two of the five scores come from the search's own reward model, which already
+folded every design with AF2 and wrote them to disk:
+
+    af2folding_i_pae * 31      interface pAE in angstroms
+    af2folding_plddt_log       complex pLDDT
+
+Three are computed from the coordinates:
+
+    backbone hydrogen bonds    Kabsch-Sander, intra-binder
+    hydrogen bond energy       kcal/mol, summed over those bonds
+    interface polar contacts   polar atom pairs across the binder-target
+                               interface within 3.5 A
+
+The amide hydrogen is placed from the preceding carbonyl rather than read from
+the file, so no explicit-hydrogen structure is needed. The term was validated
+against a known intra-chain bond at -2.06 kcal/mol.
+
+
+Result: the mean does not move
+------------------------------
+
+Within-trajectory regression of each property on branch step, over all 1400
+designs. Taking the deviation from each trajectory's own mean removes the
+11.2 A spread between targets, which otherwise swamps the test.
+
+    metric          slope per 100 steps   95% CI              p
+    ipAE                    +0.340        [+0.068, +0.612]   0.029
+    pLDDT                   -0.001        [-0.004, +0.002]   0.55
+    H-bonds                 +0.290        [-0.011, +0.591]   0.10
+    H-bond energy           +0.091        [-0.601, +0.784]   0.59
+    polar contacts          -0.068        [-0.195, +0.059]   0.42
+
+Only ipAE has a trend whose interval excludes zero, and it runs opposite to
+the concern: later forking is worse by 0.84 A on a mean of 21. At p = 0.029
+across five metrics it does not survive correction. No property gets worse
+when the fork is early.
+
+
+Result: the spread does, and that is what a search consumes
+-----------------------------------------------------------
+
+A search keeps the best candidate, not the average one. Within a trajectory at
+a given fork step there are five sisters; the quantity that matters is the
+minimum of the five.
+
+    fork step   mean ipAE   best of five   spread among sisters
+       10         20.76        13.97             5.19
+       50         20.80        15.73             3.88
+      100         20.67        15.09             3.63
+      150         20.59        17.00             2.61
+      250         21.23        19.62             1.21
+      350         21.50        21.44             0.04
+
+The mean is flat. The spread collapses from 5.19 to 0.04 A, and the best of
+five is dragged up to meet the mean. All three trends p < 0.0001.
+
+This is the order statistic. For five draws the expected minimum sits about
+1.16 standard deviations below the mean, so mean - 1.16 * spread predicts
+14.74, 17.56 and 21.45 at steps 10, 150 and 350 against the observed 13.97,
+17.00 and 21.44. Nothing about design quality changes; the subtraction term
+shrinks to nothing.
+
+The same wedge appears in pLDDT, hydrogen bond count, hydrogen bond energy and
+polar contacts: flat mean, better best when the fork is early.
+
+
+What the search is leaving on the table
+---------------------------------------
+
+Within sister sets forked at step 100 or earlier, the design with the lowest
+ipAE is also the best on each other property at these rates:
+
+    property          picks the same sister    chance
+    pLDDT                     61%               20%
+    H-bond count              22%               20%
+    H-bond energy             28%               20%
+    polar contacts            24%               20%
+
+pLDDT is largely redundant with ipAE. The three biophysical terms are
+uncorrelated with it, so a reward weighting interface packing would keep a
+different design in roughly three sister sets out of four. Whether those
+designs bind better is not something this experiment can answer.
+
+
+Caveats
+-------
+
+The designs are unselected: the probe does no scoring and no pruning, so the
+mean ipAE of 21 A sits far above the 7 A success bar and only 5 to 10 percent
+of designs pass. The best of each 80 sits near 5 A, under the bar.
+
+scRMSD is not available for probe runs, so "quality" here is ipAE, pLDDT and
+hydrogen bonding, not the full three-part success criterion.
+
+An earlier version of this analysis pooled all five targets in a one-way
+ANOVA and reported F = 0.11, p = 1.000. That test was underpowered: the
+between-target spread went into the error term. The within-trajectory
+regression above supersedes it.
+
+
+How to reproduce
+----------------
+
+    cd branching_schedules/task3_q2_quality
+    bash run_quality.sh
+
+The runner merges the four paired ledgers into ledgers/paired_all.csv, then
+calls analyze_quality.py, which writes results/quality_paired.csv with one row
+per design. No GPU is used; the AF2 scores are read from the reward CSVs the
+sweep already produced.

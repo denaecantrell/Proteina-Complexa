@@ -91,8 +91,10 @@ def curve(ledger, panel, use_scrmsd=False):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--easy", default=f"{REPO}/fig7_easy_ledger.csv")
-    ap.add_argument("--hard", default=f"{REPO}/fig7_hard_ledger.csv")
+    ap.add_argument("--easy",
+                    default=f"{REPO}/branching_schedules/task2_reproduction/ledgers/fig7_easy_ledger.csv")
+    ap.add_argument("--hard",
+                    default=f"{REPO}/branching_schedules/task2_reproduction/ledgers/fig7_hard_ledger.csv")
     ap.add_argument("--x", choices=["af2", "a100", "hours"], default="af2")
     ap.add_argument("--scrmsd", action="store_true")
     ap.add_argument("-o", default="figure7")

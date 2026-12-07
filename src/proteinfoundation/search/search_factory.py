@@ -34,6 +34,14 @@ def instantiate_search(proteina: Any, inf_cfg: Any, algorithm: str) -> BaseSearc
         return BeamSearch(proteina, inf_cfg)
     if algorithm == "fk-steering":
         return FKSteering(proteina, inf_cfg)
+    if algorithm == "commitment-probe":
+        from branching_schedules.search_algorithms.commitment_probe import CommitmentProbe
+
+        return CommitmentProbe(proteina, inf_cfg)
+    if algorithm == "commitment-probe-pred":
+        from branching_schedules.search_algorithms.commitment_probe_pred import CommitmentProbePred
+
+        return CommitmentProbePred(proteina, inf_cfg)
     if algorithm == "mcts":
         return MCTSSearch(proteina, inf_cfg)
     raise ValueError(f"Unknown search algorithm: {algorithm}")

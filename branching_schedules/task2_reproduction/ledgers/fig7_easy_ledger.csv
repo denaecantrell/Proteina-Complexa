@@ -24,3 +24,7 @@ target,algorithm,repeat,seed,elapsed_s,cumulative_s,run_name,gpu_uuid
 02_PDL1,fk-steering,11,60000095,1015,13209,f7_02_PDL1_fk_steering_s60000095,GPU-302e9f1a-d383-0395-356e-a03718f2eaf2
 02_PDL1,fk-steering,12,60000096,1052,14261,f7_02_PDL1_fk_steering_s60000096,GPU-302e9f1a-d383-0395-356e-a03718f2eaf2
 02_PDL1,fk-steering,13,60000097,1020,15281,f7_02_PDL1_fk_steering_s60000097,GPU-302e9f1a-d383-0395-356e-a03718f2eaf2
+02_PDL1,best-of-n,1,80000001,2148,2148,f7_02_PDL1_best_of_n_s80000001,GPU-bfe8476c-3c8a-cc47-f499-2bafdd205191
+02_PDL1,best-of-n,2,80000002,3423,5571,f7_02_PDL1_best_of_n_s80000002,GPU-bfe8476c-3c8a-cc47-f499-2bafdd205191
+02_PDL1,best-of-n,3,80000003,5096,10667,f7_02_PDL1_best_of_n_s80000003,GPU-bfe8476c-3c8a-cc47-f499-2bafdd205191
+02_PDL1,best-of-n,4,80000004,8214,18881,f7_02_PDL1_best_of_n_s80000004,GPU-bfe8476c-3c8a-cc47-f499-2bafdd205191

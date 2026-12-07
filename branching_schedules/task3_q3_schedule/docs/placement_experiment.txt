@@ -1,0 +1,311 @@
+Experiment 2: does it matter where the branch points sit?
+=========================================================
+
+Run on bluesclues, 11-25-2026 to 11-26-2026.
+
+
+What Proteina-Complexa does
+---------------------------
+
+Every branching search algorithm in the repo reads one shared list:
+
+    configs/pipeline/binder/binder_generate.yaml
+    search:
+      step_checkpoints: [0, 100, 200, 300, 400]
+
+Those are the steps at which the search branches. Beam search expands each beam
+into n_branch candidates at each checkpoint, scores them by an AF2 lookahead
+rollout, and keeps the best beam_width to continue. Figure 7 scales test-time
+compute by repeating the whole search and plotting unique successes against
+GPU hours.
+
+The schedule is uniform and the paper does not report having tuned it. Appendix
+H describes how compute is scaled; it does not describe where to branch.
+
+
+What is wrong with leaving it there
+-----------------------------------
+
+Experiment 1 measured the binder backbone settling between steps 75 and 150. The
+shipped schedule puts one interior branch point at 100, inside that window, and
+two at 200 and 300, well past it. If the measurement is right, two thirds of the
+interior branching cannot produce a new fold at all; it can only place different
+sequences on a fold already chosen.
+
+Unique successes are Foldseek clusters over the binder backbone at TM 0.5, so a
+branch that cannot change the backbone cannot raise that count. The default
+schedule should therefore be leaving diversity on the table, and the amount is
+measurable.
+
+Prior art worth knowing: src/proteinfoundation/result_analysis/plotting.py
+carries commented-out plot configurations for non-uniform step_checkpoints,
+including [0, 200, 225, 250, 275, 300, 325, 350, 375, 400] and
+[0, 50, 100, 150, 200, 250, 300, 350, 400]. The authors explored schedule shape
+and did not report it.
+
+
+What we did
+-----------
+
+Beam search, everything at stock except step_checkpoints:
+
+    early     [0, 25, 50, 100, 400]      three interior branches at or inside
+                                         the commitment window
+    uniform   [0, 100, 200, 300, 400]    the shipped default; one inside, two
+                                         after
+    late      [0, 300, 325, 350, 400]    three interior branches, all after
+
+All three keep the checkpoint at step 0. Beam search draws its initial
+population there and removing it leaves nothing to select among, so this
+compares the placement of the three *interior* branch points, not the presence
+of early branching as such. The step-0 branch is identical in all three arms and
+therefore cannot account for any difference between them.
+
+The uniform arm was not re-run. It is the beam-search curve from the Figure 7
+panel for each target, and the sweep used that panel's own budget, so the
+baseline is free and the comparison is at matched compute.
+
+
+Why the comparison is fair
+--------------------------
+
+Designs per search are
+
+    N * W * (B * S + 1)        S = len(step_checkpoints) - 1
+
+with N = nsamples, W = beam_width, B = n_branch. All three schedules have five
+entries, so S = 4 in every arm, exactly as in the baseline. Confirmed on disk:
+every arm produces 272 designs per search, which factorises as 4 * 4 * (4*4+1).
+Same design count, same number of search steps. Only placement differs.
+
+The override path has no algorithm in it, because step_checkpoints is shared
+rather than nested under beam_search:
+
+    ++generation.search.step_checkpoints="[0,25,50,100,400]"
+
+This was verified in the source rather than assumed. beam_search.py:107 reads
+self.inf_cfg.search.get("step_checkpoints", None), the shared key, as does
+fk_steering.py:76. The commented-out entries in plotting.py refer to
+generation_search_beam_search_step_checkpoints, a per-algorithm key, and are
+misleading. beam_search.py:120 also requires the last entry to equal nsteps,
+which is why both schedules end at 400.
+
+
+Why compute is matched by wall clock, not by repeat count
+---------------------------------------------------------
+
+A branch placed early has more trajectory left to integrate on each lookahead
+rollout to completion, so an early search costs more than a late one. Measured:
+
+    02_PDL1    early 1618 s    uniform 1250 s    late 1043 s   per search
+    05_CD45    early 1832 s    uniform 1332 s    late 1052 s
+
+The arms therefore cannot be compared search for search. Compute is matched the
+way the paper normalises it and the way run_figure7.sh already does: a fixed
+wall-clock budget per arm, repeating the search until the budget is spent, with
+each repeat one point on the scaling curve. The budget is 14997 s, what the
+Figure 7 easy panel spent on beam search.
+
+The cost asymmetry is itself part of the result: the same budget buys fewer
+early searches than late ones, and early still wins.
+
+
+Running it
+----------
+
+    source ~/miniconda3/etc/profile.d/conda.sh
+    conda activate complexa
+    cd ~/Proteina-Complexa
+    source env.sh
+
+Pin one card and restrain JAX, as in the Table 2 notes. Both the generator and
+the AF2 reward share the device here, so these are required, not optional:
+
+    export CUDA_DEVICE_ORDER=PCI_BUS_ID
+    export CUDA_VISIBLE_DEVICES=GPU-<uuid of a free card>
+    export XLA_PYTHON_CLIENT_PREALLOCATE=false
+    export XLA_PYTHON_CLIENT_MEM_FRACTION=0.3
+    export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+A single search on the early schedule:
+
+    complexa generate configs/search_binder_local_pipeline.yaml \
+        ++run_name=sp_02_PDL1_early_s1 \
+        ++generation.task_name=02_PDL1 \
+        ++generation.search.algorithm=beam-search \
+        ++generation.search.step_checkpoints="[0,25,50,100,400]" \
+        ++seed=1
+
+The whole sweep, two schedules on two targets at a matched budget:
+
+    bash branching_schedules/scripts/run_schedule_placement.sh \
+        <gpu-uuid> 14997 02_PDL1 05_CD45
+
+Ordered so the easy target finishes both arms first, which leaves a complete
+result if the run is stopped early. Override the targets as positional
+arguments; LEDGER_NAME and SEED_BASE are also overridable.
+
+Analysis. The headline numbers come from the Figure 7 machinery, which already
+applies the thresholds and clusters with Foldseek, so there is no separate
+evaluate stage: analyze_figure7.py reads the rewards_*.csv that the search
+itself writes. It groups by target and algorithm, so the schedule column has to
+be presented as algorithm, which placement_table2.py does before calling
+analyze_figure7.curve(). CPU only.
+
+    MAX_POINTS=10 TARGET=05_CD45 BASE_LEDGER=fig7_hard_ledger.csv \
+        TAG=placement_hard python -u ~/placement_table2.py
+
+MAX_POINTS controls how many points on each curve get clustered. Foldseek is
+rerun over the whole accumulated set at each point, so the full ten-point curve
+takes tens of minutes while MAX_POINTS=1 gives the endpoints in under a minute.
+
+
+Reads and writes
+----------------
+
+    reads   configs/search_binder_local_pipeline.yaml   stock binder config
+            fig7_easy_ledger.csv, fig7_hard_ledger.csv  the uniform baselines
+            ckpts/, community_models/                   generator and AF2
+    writes  inference/<run>/job_*/<job>.pdb             one complex per design
+            inference/<run>/rewards_*.csv               AF2 metrics per design
+            placement_ledger.csv                        target, schedule, steps,
+                                                        repeat, seed, elapsed,
+                                                        cumulative, run, gpu
+            branching_schedules/results/placement*.csv  the curves
+
+rewards_*.csv is what the analysis reads. The columns the criteria use are
+af2folding_i_pae and af2folding_plddt_log, with i_pAE carried at scale 31, so a
+raw value of 0.2258 is the 7.0 A cutoff. Design names carry the full lineage,
+one -s{a}to{b}br{n} segment per search step, which is how a placement run can be
+told from a probe run on disk.
+
+
+Success criteria
+----------------
+
+    i_pAE <= 7.0 A (scale 31)      column af2folding_i_pae
+    complex pLDDT >= 0.9           column af2folding_plddt_log
+
+Unique successes are Foldseek easy-cluster clusters at TM 0.5 over the passing
+designs, binder chain only.
+
+Binder scRMSD < 1.5 was not applied. The stored Figure 7 baseline was produced
+without it, and the uniform arm is reused rather than re-run, so applying it to
+the new arms only would make the comparison invalid. Table 2 found scRMSD
+filtered nothing on these targets anyway.
+
+
+Results
+-------
+
+Easy target, 02_PDL1, at the end of each arm's budget:
+
+    arm       searches   GPU h    AF2   passing   unique   passing/unique
+    early           10    4.49   2720       479       57              8.4
+    uniform         12    4.17   3264      1161       38             30.6
+    late            15    4.34   4080      1869       34             55.0
+
+Hard target, 05_CD45:
+
+    arm       searches   GPU h    AF2   passing   unique   passing/unique
+    early            9    4.58   2448        44       17              2.6
+    uniform         11    4.07   2992       103        7             14.7
+    late            15    4.38   4080       220        7             31.4
+
+Because the arms spent slightly different wall clock, the comparison at exactly
+matched design budget matters more. AF2 evaluations per search are identical
+across arms, so these columns are equal-budget by construction.
+
+    02_PDL1                           05_CD45
+    AF2    early uniform late         AF2    early uniform late
+     272      11       7    2          272       5       1    0
+     544      22      12    9          544       8       3    1
+     816      24      15   13          816       9       3    2
+    1088      29      20   18         1088      11       3    2
+    1360      35      21   21         1360      14       3    3
+    1632      42      24   22         1632      14       5    3
+    1904      49      26   24         1904      15       6    4
+    2176      55      26   26         2176      16       6    5
+    2448      58      29   22         2448      17       6    5
+    2720      57      34   22         2720       -       7    6
+    2992       -      36   23         2992       -       7    6
+    3264       -      38   24         3264       -       -    6
+    3536       -       -   28         3536       -       -    7
+    4080       -       -   34         4080       -       -    7
+
+Early leads at every matched budget on both targets, and the ordering holds on
+the wall-clock axis as well.
+
+
+Reading
+-------
+
+Early placement beats the shipped default by 1.5x on the easy target and 2.4x on
+the hard one. The effect is larger where successes are scarce: pass rates are
+17.6, 35.6 and 45.8 per cent on the easy target against 1.8, 3.4 and 5.4 on the
+hard one.
+
+The inversion is the result. Late branching bought 50 per cent more searches and
+nearly four times as many passing designs on the easy target, and five times as
+many on the hard one, and found fewer distinct folds than the default in both.
+The passing-per-unique column makes the mechanism visible: one distinct backbone
+per 8.4 successes under the early schedule against one per 55 under the late one.
+Late search accumulates many sequences over a small set of folds, which is
+exactly what Experiment 1 predicts for a branch placed past step 300.
+
+The ordering tracks the mechanism quantitatively. Counting interior branch
+points at or inside the 75-to-150 window gives three for early, one for uniform
+and none for late; unique successes come out 57, 38, 34 on the easy target and
+17, 7, 7 on the hard one, in that same order. Uniform sits much closer to late
+than to early, as expected when two of its three interior branches land after
+the backbone has fixed.
+
+The practical statement is that step_checkpoints is an untuned and essentially
+free lever: no retraining, no additional compute, only a change in where
+branching happens.
+
+
+Caveats
+-------
+
+One budget run per arm per target, so there are no error bars on the unique
+counts. Two extremes plus the default establish that branching before commitment
+beats branching after; they do not locate an optimum, which would need a
+placement scan.
+
+The hard-panel counts are small, 17 against 7. The ratio is large but rests on
+few clusters, so quote it as reproducing the ordering rather than as a precise
+effect size. The easy panel carries the quantitative weight.
+
+On the hard panel both post-commitment arms have plateaued by the end of their
+budgets, uniform sitting at 3 from 816 through 1360 AF2 evaluations before
+creeping to 7, while early is still climbing when its budget runs out at 2448.
+So 17 is a floor on what early placement would reach given more compute, not a
+ceiling.
+
+The curves are not strictly monotonic: early dips 58 to 57 on the easy target,
+late 26 to 22. Clustering is recomputed over the whole accumulated set at each
+point, so a newly added structure can bridge two clusters at TM 0.5 and lower
+the count. This is a property of the metric as the paper defines it, not an
+error.
+
+The conclusion is metric-dependent, and this is the thing most likely to be
+misread. On raw passing designs late wins outright on both targets. Early
+branching explores backbones that frequently fail to fold. The defensible claim
+is that early placement converts compute into distinct folds more efficiently
+while late placement converts it into more copies of few folds; a reader
+attending only to success counts would reach the opposite conclusion, so the
+passing and passing-per-unique columns belong in the table alongside.
+
+Arms are not perfectly wall-clock matched. Early ran 4.49 h against uniform's
+4.17 on the easy target, about 8 per cent more, because the overrun guard stops
+only the next repeat and a cell can exceed its budget. The equal-AF2 table above
+is the matched comparison and points the same way.
+
+
+Cost
+----
+
+8 h 50 min on one RTX 6000 Ada for the easy target's two arms, 9 h 17 min for
+the hard target's two. The uniform arms were reused from the Figure 7
+reproduction at no additional cost. 49 searches total, all exited zero.

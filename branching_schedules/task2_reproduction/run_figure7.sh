@@ -20,7 +20,7 @@ TARGETS=("$@")
 
 REPO="$HOME/Proteina-Complexa"
 ALGOS=(${ALGOS_OVERRIDE:-best-of-n beam-search fk-steering})
-LEDGER="$REPO/${LEDGER_NAME:-fig7_ledger.csv}"
+LEDGER="$REPO/branching_schedules/task2_reproduction/ledgers/${LEDGER_NAME:-fig7_ledger.csv}"
 
 cd "$REPO" || exit 1
 export PATH="$HOME/miniconda3/envs/complexa/bin:$PATH"
