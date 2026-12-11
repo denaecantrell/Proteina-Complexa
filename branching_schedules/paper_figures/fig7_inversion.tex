@@ -1,0 +1,46 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,landscape,margin=0.4in]{geometry}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\pagestyle{empty}
+\definecolor{cA}{HTML}{1F4E79}\definecolor{cB}{HTML}{2E75B6}\definecolor{cC}{HTML}{8FB8DE}
+\definecolor{cD}{HTML}{A32020}\definecolor{cE}{HTML}{E08A8A}
+\pgfplotsset{
+  q/.style={width=10.4cm, height=7.0cm, xlabel={passing designs}, ymin=0,
+    tick align=outside, tick pos=left, axis line style={black}, tick style={black},
+    label style={font=\small}, tick label style={font=\footnotesize}},
+  tA/.style={color=cA,mark=*,         mark options={fill=cA,draw=black,line width=0.4pt}},
+  tB/.style={color=cB,mark=square*,   mark options={fill=cB,draw=black,line width=0.4pt}},
+  tC/.style={color=cC,mark=triangle*, mark options={fill=cC,draw=black,line width=0.4pt}},
+  tD/.style={color=cD,mark=diamond*,  mark options={fill=cD,draw=black,line width=0.4pt}},
+  tE/.style={color=cE,mark=pentagon*, mark options={fill=cE,draw=black,line width=0.4pt}},
+}
+\begin{document}\thispagestyle{empty}\begin{center}\begin{tikzpicture}
+    \begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, q]
+      \nextgroupplot[title={\small 02\_PDL1 (easy)}, ylabel={unique successes},
+        xmin=0, xmax=2300, ymax=66, xtick={0,500,1000,1500,2000}]
+        \addplot[tA, only marks, mark size=3.4pt] coordinates {(479,57)};
+        \node[anchor=west, font=\footnotesize, xshift=4pt] at (axis cs:479,57) {early};
+        \addplot[tB, only marks, mark size=3.4pt] coordinates {(680,49)};
+        \node[anchor=west, font=\footnotesize, xshift=4pt] at (axis cs:680,49) {dense};
+        \addplot[tC, only marks, mark size=3.4pt] coordinates {(1161,38)};
+        \node[anchor=west, font=\footnotesize, xshift=4pt] at (axis cs:1161,38) {uniform};
+        \addplot[tE, only marks, mark size=3.4pt] coordinates {(1435,47)};
+        \node[anchor=west, font=\footnotesize, xshift=4pt] at (axis cs:1435,47) {middle};
+        \addplot[tD, only marks, mark size=3.4pt] coordinates {(1869,34)};
+        \node[anchor=west, font=\footnotesize, xshift=4pt] at (axis cs:1869,34) {late};
+      \nextgroupplot[title={\small 05\_CD45 (hard)}, ylabel={unique successes},
+        xmin=0, xmax=275, ymax=20, xtick={0,50,100,150,200,250}]
+        \addplot[tA, only marks, mark size=3.4pt] coordinates {(44,17)};
+        \node[anchor=west, font=\footnotesize, xshift=4pt] at (axis cs:44,17) {early};
+        \addplot[tB, only marks, mark size=3.4pt] coordinates {(22,10)};
+        \node[anchor=west, font=\footnotesize, xshift=4pt] at (axis cs:22,10) {dense};
+        \addplot[tC, only marks, mark size=3.4pt] coordinates {(103,7)};
+        \node[anchor=north, font=\footnotesize, yshift=-5pt] at (axis cs:103,7) {uniform};
+        \addplot[tE, only marks, mark size=3.4pt] coordinates {(96,8)};
+        \node[anchor=west, font=\footnotesize, xshift=4pt] at (axis cs:96,8) {middle};
+        \addplot[tD, only marks, mark size=3.4pt] coordinates {(220,7)};
+        \node[anchor=west, font=\footnotesize, xshift=4pt] at (axis cs:220,7) {late};
+    \end{groupplot}
+\end{tikzpicture}\end{center}\end{document}

@@ -1,7 +1,8 @@
 Experiment 2: does it matter where the branch points sit?
 =========================================================
 
-Run on bluesclues, 11-25-2026 to 11-26-2026.
+Run on bluesclues, 11-25-2026 to 11-26-2026. The dense and middle arms were
+added later, on 12-04-2026 and 12-11-2026.
 
 
 What Proteina-Complexa does
@@ -49,17 +50,27 @@ What we did
 
 Beam search, everything at stock except step_checkpoints:
 
-    early     [0, 25, 50, 100, 400]      three interior branches at or inside
-                                         the commitment window
-    uniform   [0, 100, 200, 300, 400]    the shipped default; one inside, two
-                                         after
-    late      [0, 300, 325, 350, 400]    three interior branches, all after
+    early     [0, 25, 50, 100, 400]           three interior branches at or
+                                              inside the commitment window
+    uniform   [0, 100, 200, 300, 400]         the shipped default; one inside,
+                                              two after
+    middle    [0, 150, 225, 300, 400]         three interior branches evenly
+                                              spaced from just past the backbone
+                                              commitment to the ipAE commitment
+    late      [0, 300, 325, 350, 400]         three interior branches, all after
+    dense     [0, 20, 40, 60, 80, 100, 400]   five interior branches, all at or
+                                              inside the window
 
-All three keep the checkpoint at step 0. Beam search draws its initial
+Every arm keeps the checkpoint at step 0. Beam search draws its initial
 population there and removing it leaves nothing to select among, so this
-compares the placement of the three *interior* branch points, not the presence
-of early branching as such. The step-0 branch is identical in all three arms and
-therefore cannot account for any difference between them.
+compares where the interior branch points sit, not the presence of early
+branching as such. The step-0 branch is identical in every arm and therefore
+cannot account for any difference between them.
+
+Four of the five arms carry three interior branch points and differ only in
+placement. Dense is the exception: it carries five, so it also changes how many
+times the search branches, and it is reported alongside the others rather than
+as part of the placement comparison proper.
 
 The uniform arm was not re-run. It is the beam-search curve from the Figure 7
 panel for each target, and the sweep used that panel's own budget, so the
@@ -73,10 +84,16 @@ Designs per search are
 
     N * W * (B * S + 1)        S = len(step_checkpoints) - 1
 
-with N = nsamples, W = beam_width, B = n_branch. All three schedules have five
-entries, so S = 4 in every arm, exactly as in the baseline. Confirmed on disk:
-every arm produces 272 designs per search, which factorises as 4 * 4 * (4*4+1).
+with N = nsamples, W = beam_width, B = n_branch. Early, uniform, middle and
+late all have five entries, so S = 4, exactly as in the baseline. Confirmed on
+disk: each produces 272 designs per search, which factorises as 4 * 4 * (4*4+1).
 Same design count, same number of search steps. Only placement differs.
+
+Dense has seven entries and so S = 6, giving 4 * 4 * (4*6+1) = 400 designs per
+search. It is therefore not matched search for search against the other four.
+It is still matched on wall clock and on AF2 evaluations, which is the axis the
+equal-budget table below uses, so it belongs on that table; it just cannot be
+read as a pure change of placement.
 
 The override path has no algorithm in it, because step_checkpoints is shared
 rather than nested under beam_search:
@@ -138,7 +155,7 @@ A single search on the early schedule:
 
 The whole sweep, two schedules on two targets at a matched budget:
 
-    bash branching_schedules/scripts/run_schedule_placement.sh \
+    bash branching_schedules/task3_q3_schedule/run_schedule_placement.sh \
         <gpu-uuid> 14997 02_PDL1 05_CD45
 
 Ordered so the easy target finishes both arms first, which leaves a complete
@@ -149,11 +166,11 @@ Analysis. The headline numbers come from the Figure 7 machinery, which already
 applies the thresholds and clusters with Foldseek, so there is no separate
 evaluate stage: analyze_figure7.py reads the rewards_*.csv that the search
 itself writes. It groups by target and algorithm, so the schedule column has to
-be presented as algorithm, which placement_table2.py does before calling
+be presented as algorithm, which analyze_placement.py does before calling
 analyze_figure7.curve(). CPU only.
 
     MAX_POINTS=10 TARGET=05_CD45 BASE_LEDGER=fig7_hard_ledger.csv \
-        TAG=placement_hard python -u ~/placement_table2.py
+        TAG=placement_hard_headline python -u analyze_placement.py
 
 MAX_POINTS controls how many points on each curve get clustered. Foldseek is
 rerun over the whole accumulated set at each point, so the full ten-point curve
@@ -168,10 +185,10 @@ Reads and writes
             ckpts/, community_models/                   generator and AF2
     writes  inference/<run>/job_*/<job>.pdb             one complex per design
             inference/<run>/rewards_*.csv               AF2 metrics per design
-            placement_ledger.csv                        target, schedule, steps,
+            ledgers/placement_ledger.csv                target, schedule, steps,
                                                         repeat, seed, elapsed,
                                                         cumulative, run, gpu
-            branching_schedules/results/placement*.csv  the curves
+            results/placement_*_headline.csv            the curves
 
 rewards_*.csv is what the analysis reads. The columns the criteria use are
 af2folding_i_pae and af2folding_plddt_log, with i_pAE carried at scale 31, so a
@@ -202,36 +219,52 @@ Easy target, 02_PDL1, at the end of each arm's budget:
 
     arm       searches   GPU h    AF2   passing   unique   passing/unique
     early           10    4.49   2720       479       57              8.4
+    dense            7    4.18   2800       680       49             13.9
     uniform         12    4.17   3264      1161       38             30.6
+    middle          13    4.05   3536      1435       47             30.5
     late            15    4.34   4080      1869       34             55.0
 
 Hard target, 05_CD45:
 
     arm       searches   GPU h    AF2   passing   unique   passing/unique
     early            9    4.58   2448        44       17              2.6
+    dense            7    4.50   2800        22       10              2.2
     uniform         11    4.07   2992       103        7             14.7
+    middle          12    4.21   3264        96        8             12.0
     late            15    4.38   4080       220        7             31.4
 
 Because the arms spent slightly different wall clock, the comparison at exactly
-matched design budget matters more. AF2 evaluations per search are identical
-across arms, so these columns are equal-budget by construction.
+matched design budget matters more. Early, uniform, middle and late all run 272
+AF2 evaluations per search, so those columns are equal-budget by construction.
 
-    02_PDL1                           05_CD45
-    AF2    early uniform late         AF2    early uniform late
-     272      11       7    2          272       5       1    0
-     544      22      12    9          544       8       3    1
-     816      24      15   13          816       9       3    2
-    1088      29      20   18         1088      11       3    2
-    1360      35      21   21         1360      14       3    3
-    1632      42      24   22         1632      14       5    3
-    1904      49      26   24         1904      15       6    4
-    2176      55      26   26         2176      16       6    5
-    2448      58      29   22         2448      17       6    5
-    2720      57      34   22         2720       -       7    6
-    2992       -      36   23         2992       -       7    6
-    3264       -      38   24         3264       -       -    6
-    3536       -       -   28         3536       -       -    7
-    4080       -       -   34         4080       -       -    7
+    02_PDL1                                  05_CD45
+    AF2    early uniform middle late         AF2    early uniform middle late
+     272      11       7     13     2         272       5       1      0    0
+     544      22      12     16     9         544       8       3      1    1
+     816      24      15     17    13         816       9       3      2    2
+    1088      29      20     20    18        1088      11       3      2    2
+    1360      35      21     20    21        1360      14       3      3    3
+    1632      42      24     29    22        1632      14       5      3    3
+    1904      49      26     31    24        1904      15       6      3    4
+    2176      55      26     34    26        2176      16       6      4    5
+    2448      58      29     37    22        2448      17       6      6    5
+    2720      57      34     41    22        2720       -       7      7    6
+    2992       -      36     45    23        2992       -       7      8    6
+    3264       -      38     47    24        3264       -       -      8    6
+    3536       -       -     47    28        3536       -       -      -    7
+    4080       -       -      -    34        4080       -       -      -    7
+
+Dense runs 400 evaluations per search and so sits on its own grid:
+
+    02_PDL1                       05_CD45
+    AF2    dense                  AF2    dense
+     400      11                   400       0
+     800      19                   800       3
+    1200      24                  1200       4
+    1600      36                  1600       6
+    2000      40                  2000      10
+    2400      48                  2400      10
+    2800      49                  2800      10
 
 Early leads at every matched budget on both targets, and the ordering holds on
 the wall-clock axis as well.
@@ -253,12 +286,35 @@ per 8.4 successes under the early schedule against one per 55 under the late one
 Late search accumulates many sequences over a small set of folds, which is
 exactly what Experiment 1 predicts for a branch placed past step 300.
 
-The ordering tracks the mechanism quantitatively. Counting interior branch
-points at or inside the 75-to-150 window gives three for early, one for uniform
-and none for late; unique successes come out 57, 38, 34 on the easy target and
-17, 7, 7 on the hard one, in that same order. Uniform sits much closer to late
-than to early, as expected when two of its three interior branches land after
-the backbone has fixed.
+The ordering mostly tracks the mechanism. Counting interior branch points at or
+inside the 75-to-150 window gives five for dense, three for early, one for
+uniform and none for middle or late. Unique successes on the easy target come
+out 49, 57, 38, 47 and 34 in that order, and on the hard one 10, 17, 7, 8 and 7.
+Early and dense lead, late trails, and uniform sits much closer to late than to
+early, as expected when two of its three interior branches land after the
+backbone has fixed.
+
+Middle is the exception and it is worth stating plainly. It has no branch point
+inside the window at all, yet it beats uniform on the easy target at every
+matched budget, 47 against 38 at 3264 evaluations and 13 against 7 at 272. The
+difference is in the pass rate rather than in the clustering: middle passes 39
+to 41 per cent of its designs against uniform's steady 35, at a similar number
+of passing designs per cluster, 28.2 against 30.6. Its branch points sit between
+the two commitment points, where the fold is already fixed but ipAE is still
+moving, so branching there cannot add a fold but can still improve the property
+being scored. That buys more passing designs over the same set of folds, and
+more passing designs turn up more clusters.
+
+So there are two useful places to branch, for different reasons. Before the
+backbone commits is where new folds come from, and that is the large effect.
+Between the two commitments raises the pass rate on folds already chosen, and
+that is a smaller one. Branching after ipAE has settled, which is what late
+does, achieves neither. No arm in the middle region comes near early, so this
+locates a second effect rather than an optimum.
+
+On the hard target middle and uniform are indistinguishable, 8 against 7, and
+track each other within one cluster at every budget point. The second effect
+shows up only where successes are plentiful enough to measure a pass rate.
 
 The practical statement is that step_checkpoints is an untuned and essentially
 free lever: no retraining, no additional compute, only a change in where
@@ -269,9 +325,12 @@ Caveats
 -------
 
 One budget run per arm per target, so there are no error bars on the unique
-counts. Two extremes plus the default establish that branching before commitment
-beats branching after; they do not locate an optimum, which would need a
-placement scan.
+counts. Five arms establish that branching before commitment beats branching
+after, and that the window between the two commitments carries a smaller second
+effect. They still do not locate an optimum: no arm places its branches between
+100 and 150, where the commitment bracket actually closes, and dense varies the
+number of branch points as well as their placement, so it is not a clean point
+on a placement axis.
 
 The hard-panel counts are small, 17 against 7. The ratio is large but rests on
 few clusters, so quote it as reproducing the ordering rather than as a precise

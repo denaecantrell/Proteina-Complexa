@@ -71,10 +71,10 @@ if __name__ == "__main__":
                 polar=len(polar_pairs(pdb, n_t))))
 
     df = pd.DataFrame(rows)
-    res = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
-    df.to_csv(f"{res}/{args.o}.csv", index=False)
     if df.empty:
         raise SystemExit("no passing designs found")
+    res = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+    df.to_csv(f"{res}/{args.o}.csv", index=False)
 
     per_run = df.groupby(["schedule", "run"]).agg(
         n=("ipae", "size"), ipae=("ipae", "mean"), plddt=("plddt", "mean"),
@@ -84,14 +84,15 @@ if __name__ == "__main__":
     print(f"{len(df)} passing designs, {df['run'].nunique()} searches\n")
     print(f"{'schedule':<10}{'searches':>9}{'passing':>9}{'ipAE':>15}"
           f"{'pLDDT':>15}{'H-bonds':>15}{'energy':>17}{'polar':>14}")
-    for s in ("early", "dense", "uniform", "late"):
+    def ms(g, c, p=2):
+        m, e = g[c].mean(), g[c].std(ddof=1) / np.sqrt(len(g))
+        return f"{m:.{p}f} +- {e:.{p}f}"
+
+    for s in ("early", "dense", "uniform", "middle", "late"):
         g = per_run[per_run["schedule"] == s]
         if g.empty:
             continue
-        def ms(c, p=2):
-            m, e = g[c].mean(), g[c].std(ddof=1) / np.sqrt(len(g))
-            return f"{m:.{p}f} +- {e:.{p}f}"
-        print(f"{s:<10}{len(g):>9}{int(g['n'].sum()):>9}{ms('ipae'):>15}"
-              f"{ms('plddt', 3):>15}{ms('hbonds', 1):>15}"
-              f"{ms('energy', 1):>17}{ms('polar', 2):>14}")
+        print(f"{s:<10}{len(g):>9}{int(g['n'].sum()):>9}{ms(g, 'ipae'):>15}"
+              f"{ms(g, 'plddt', 3):>15}{ms(g, 'hbonds', 1):>15}"
+              f"{ms(g, 'energy', 1):>17}{ms(g, 'polar', 2):>14}")
     print(f"\n-> {res}/{args.o}.csv")

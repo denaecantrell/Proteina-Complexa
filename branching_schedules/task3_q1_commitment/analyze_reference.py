@@ -34,13 +34,13 @@ import pandas as pd
 sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "common"))
 from binder_geometry import (REPO, identity, interface_contacts,
-                             interface_residues, jaccard, load, masked_identity,
-                             rmsd, target_len)
+                             interface_residues, jaccard, kabsch_rmsd, load,
+                             masked_identity, rmsd, target_len)
 
 REF_STEP = 350
 CLASS = {"01_PD1": "easy", "02_PDL1": "easy", "04_IFNAR2": "easy",
          "05_CD45": "hard", "27_HER2_AAV": "hard"}
-COLS = ["radius", "spread", "seqid_ref", "seqid_sib",
+COLS = ["radius", "spread", "kabsch", "seqid_ref", "seqid_sib",
         "jac_ref", "jac_sib", "iseq_ref", "iseq_sib"]
 
 
@@ -99,21 +99,24 @@ if __name__ == "__main__":
                 paths = pdbs(d, o, step, with_ctrl=step != REF_STEP)
                 if len(paths) < 2:
                     continue
-                xs = [geom(p) for p in paths]
+                xyz, seq, con = zip(*(geom(p) for p in paths))
+                xyz_pairs = list(itertools.combinations(xyz, 2))
+                seq_pairs = list(itertools.combinations(seq, 2))
+                con_pairs = list(itertools.combinations(con, 2))
                 rx, rs, rc = ref[o]
                 face = interface_residues(rc)
-                pair = list(itertools.combinations(xs, 2))
                 rows.append(dict(
                     target=target, cls=CLASS.get(target, "?"),
-                    branch_step=step, origin=o, n=len(xs),
-                    radius=float(np.mean([rmsd(x, rx) for x, _, _ in xs])),
-                    spread=float(np.mean([rmsd(a, b) for (a, _, _), (b, _, _) in pair])),
-                    seqid_ref=float(np.mean([identity(s, rs) for _, s, _ in xs])),
-                    seqid_sib=float(np.mean([identity(a, b) for (_, a, _), (_, b, _) in pair])),
-                    jac_ref=float(np.nanmean([jaccard(c, rc) for _, _, c in xs])),
-                    jac_sib=float(np.nanmean([jaccard(a, b) for (_, _, a), (_, _, b) in pair])),
-                    iseq_ref=float(np.mean([masked_identity(s, rs, face) for _, s, _ in xs])),
-                    iseq_sib=float(np.mean([masked_identity(a, b, face) for (_, a, _), (_, b, _) in pair])),
+                    branch_step=step, origin=o, n=len(xyz),
+                    radius=float(np.mean([rmsd(x, rx) for x in xyz])),
+                    spread=float(np.mean([rmsd(a, b) for a, b in xyz_pairs])),
+                    kabsch=float(np.mean([kabsch_rmsd(a, b) for a, b in xyz_pairs])),
+                    seqid_ref=float(np.mean([identity(s, rs) for s in seq])),
+                    seqid_sib=float(np.mean([identity(a, b) for a, b in seq_pairs])),
+                    jac_ref=float(np.nanmean([jaccard(c, rc) for c in con])),
+                    jac_sib=float(np.nanmean([jaccard(a, b) for a, b in con_pairs])),
+                    iseq_ref=float(np.mean([masked_identity(s, rs, face) for s in seq])),
+                    iseq_sib=float(np.mean([masked_identity(a, b, face) for a, b in seq_pairs])),
                 ))
 
     df = pd.DataFrame(rows)

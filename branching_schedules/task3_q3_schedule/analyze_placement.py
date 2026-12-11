@@ -3,6 +3,14 @@
 The uniform arm is not re-run: it is the beam-search curve from the Figure 7
 panel for this target, and the sweep used that panel's own budget so the
 comparison is at matched compute.
+
+TARGET, BASE_LEDGER and TAG are read from the environment. MAX_POINTS sets how
+many points on each curve are clustered and defaults to 10; Foldseek reruns
+over the whole accumulated set at each point, so a full curve takes tens of
+minutes while MAX_POINTS=1 gives the endpoints in under a minute.
+
+    TARGET=02_PDL1 BASE_LEDGER=fig7_easy_ledger.csv \
+        TAG=placement_easy_headline python analyze_placement.py
 """
 
 import os

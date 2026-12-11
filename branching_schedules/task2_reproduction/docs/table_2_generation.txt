@@ -1,6 +1,6 @@
 Table 2 reproduction: evaluate the base generation without optimization
 
-There are three stages: generate >>> evaluate >>> analyze. 
+There are three stages: generate >>> evaluate >>> analyze.
 These are run them in order, on only one GPU for now.
 Verified initial working test on bluesclues server, 11-17-2026.
 
@@ -13,9 +13,9 @@ Verified initial working test on bluesclues server, 11-17-2026.
     cd ~/Proteina-Complexa
     source env.sh
 
-We first pin one GPU by UUID, and stop JAX taking the whole card. 
-Both the generator and the AF2 reward share the device; without these, 
-04_IFNAR2 dies with CUDA OOM at about batch 8 of 13, PyTorch is holding 
+We first pin one GPU by UUID, and stop JAX taking the whole card.
+Both the generator and the AF2 reward share the device; without these,
+04_IFNAR2 dies with CUDA OOM at about batch 8 of 13, PyTorch is holding
 7.6 GB of 47 while JAX holds the rest.
 
     nvidia-smi --query-gpu=index,uuid,memory.used --format=csv,noheader

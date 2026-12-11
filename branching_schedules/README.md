@@ -114,13 +114,24 @@ the fork is early.
 
     run_schedule_placement.sh -> ledgers/placement_ledger.csv
     analyze_placement.py      -> ledgers/placement_combined_<target>.csv
-                                 results/dense_{easy,hard}_headline.csv
+                                 results/placement_{easy,hard}_headline.csv
     run_schedprops.sh         -> results/schedprops_{easy,hard}.csv
+    binder_len.py             -> binder length per arm, printed
 
-Four schedules at a fixed four-hour budget: early, uniform (default), late and
-dense. Early placement gives 1.7x the unique successes on an easy target and
-2.4x on a hard one, despite completing fewer searches. The designs themselves
-are of equal quality; the schedules differ in how many distinct ones they find.
+Five schedules at a fixed four-hour budget: early, uniform (default), middle,
+late and dense. Early placement gives 1.5x the unique successes of the default
+on the easy target and 2.4x on the hard one, despite completing fewer searches.
+Middle, which branches between the backbone and ipAE commitment points, beats
+the default on the easy target at matched budget, 47 clusters against 38,
+through a higher pass rate rather than through better clustering; on the hard
+target the two are indistinguishable.
+
+The designs themselves are of equal quality whichever arm produced them, so the
+schedules differ in how many distinct binders they find rather than in what
+those binders are like. `binder_len.py` is the control behind that statement:
+the raw backbone H-bond counts differ across arms by as much as 29 per cent,
+which is exactly the spread in binder length, and per residue the arms agree to
+within a few per cent.
 
 `analyze_placement.py` imports `analyze_figure7` from `task2_reproduction`
 and reads its baseline ledger from `task2_reproduction/ledgers`, since the

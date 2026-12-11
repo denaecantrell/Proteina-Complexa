@@ -1,0 +1,40 @@
+\documentclass[11pt]{standalone}
+\usepackage{tikz}
+\definecolor{cDot}{HTML}{4472C4}
+\definecolor{cBand}{HTML}{BDD0EC}
+\definecolor{cBand2}{HTML}{E4EBF6}
+
+\begin{document}
+\begin{tikzpicture}[x=0.0255cm, y=1cm, line cap=round]
+
+  \fill[cBand2] (139,-2.55) rectangle (301,0.52);
+  \fill[cBand, opacity=0.75] (118,-2.55) rectangle (139,0.52);
+
+  \node[above, font=\small, align=center] at (128,0.56)
+    {backbone settles\\[-1pt] 118--139};
+  \node[above, font=\small, align=center] at (301,0.56)
+    {ipAE settles\\[-1pt] $\sim$300};
+  \draw[black, dashed, line width=0.5pt] (301,-2.55) -- (301,0.52);
+
+  \foreach \y/\name/\pts/\col in {%
+      0/early/{0,25,50,100}/cDot,
+      -0.62/uniform (default)/{0,100,200,300}/cDot,
+      -1.24/middle/{0,150,225,300}/cDot,
+      -1.86/late/{0,300,325,350}/cDot,
+      -2.48/dense/{0,20,40,60,80,100}/cDot} {
+    \draw[black!35, line width=0.7pt] (0,\y) -- (400,\y);
+    \node[left, font=\small] at (-12,\y) {\name};
+    \foreach \x in \pts { \fill[\col] (\x,\y) circle (2.6pt); }
+  }
+
+  \draw[black, line width=0.6pt] (0,-2.92) -- (400,-2.92);
+  \foreach \x in {0,100,200,300,400} {
+    \draw[black, line width=0.6pt] (\x,-2.92) -- (\x,-3.04);
+    \node[below, font=\small] at (\x,-3.02) {\x};
+  }
+  \node[below, font=\small] at (200,-3.52) {denoising step};
+  \node[below, font=\footnotesize, align=left] at (200,-3.95)
+    {step 0 is the initial sample, not a fork};
+
+\end{tikzpicture}
+\end{document}
