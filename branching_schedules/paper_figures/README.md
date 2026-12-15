@@ -21,8 +21,13 @@ a normal text block without it. Each figure's pgfplots styles sit inside its own
 relabel the others.
 
 `all_figures.tex` draws all seven and the table on their own pages, which is how
-to check a change: `pdflatex all_figures.tex`. The PDFs and PNGs here were
-rendered before the split into fragments and are what the slides use.
+to check a change: `pdflatex all_figures.tex`.
+
+The PDFs are built from these fragments and cropped to the drawing, so they can
+be dropped into a document with `\includegraphics` where inlining the source is
+not wanted. Rebuild one by wrapping its fragment in a document that inputs
+`preamble.tex`, then `pdfcrop`. The PNGs predate the split and are what the
+slides use; they are not regenerated with the PDFs.
 
     fig1_commitment.tex    binder RMSD and sequence distance against fork step
     fig2_frames.tex        the same RMSD in the target frame and superposed

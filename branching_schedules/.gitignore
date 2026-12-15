@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 *.bak
 *.bak2
+!paper_figures/*.pdf
+paper_figures/all_figures.pdf
