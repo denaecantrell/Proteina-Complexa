@@ -38,6 +38,10 @@ slides use; they are not regenerated with the PDFs.
     fig6_placement.tex     unique successes against matched compute, five arms
     fig7_inversion.tex     passing designs against unique successes, five arms
     table_schedules.tex    searches, passing and unique designs per arm
+    fig_one_generation.tex a single trajectory, scored once at the end
+    fig_best_of_n.tex      N independent trajectories, scored at the end
+    fig_sister_branches.tex   one fork at step t into five sisters
+    fig_beam_search.tex    branch at each checkpoint, keep the best
     preamble.tex           packages and colours the fragments expect
     all_figures.tex        draws all of the above, for checking
 
@@ -89,6 +93,10 @@ many times over rather than finding new ones.
 the branch points fall. It is a `tabular` only and needs `booktabs` in the
 preamble of whatever includes it. Read it by column rather than by row: passing
 designs rise from early to late while unique ones fall, on both targets.
+
+The four `fig_*.tex` diagrams are schematics of the sampling strategies rather
+than plots of data, drawn in plain tikz with no pgfplots axis. They share the
+denoising-step axis and the colour `cDot` with the rest of the folder.
 
 ## proteins/
 

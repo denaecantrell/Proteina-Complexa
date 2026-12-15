@@ -1,0 +1,22 @@
+\begin{tikzpicture}[x=0.0255cm, y=1cm, line cap=round]
+  \foreach \ystart/\yend in {1.66/2.08, 1.54/1.80, 1.42/1.52, 1.30/1.24, 1.18/0.96, 1.06/0.68} {
+    \draw[cDot, line width=1.2pt]
+      (0,\ystart) .. controls (120,\ystart) and (240,\yend) .. (390,\yend);
+  }
+  \foreach \y in {1.80,0.96} { \fill[cDot] (420,\y) circle (3.0pt); }
+  \foreach \y in {2.08,1.52,1.24,0.68} {
+    \draw[cDot, line width=1.0pt, fill=white] (420,\y) circle (3.0pt);
+  }
+  \node[anchor=west, font=\footnotesize, align=left] at (442,0.82)
+    {filled: meets the success criteria\\open: does not};
+
+  \node[anchor=west, font=\footnotesize] at (0,2.52) {noise};
+  \node[anchor=east, font=\footnotesize] at (400,2.52) {design};
+
+  \draw[black, line width=0.6pt] (0,0.30) -- (400,0.30);
+  \foreach \x in {0,100,200,300,400} {
+    \draw[black, line width=0.6pt] (\x,0.30) -- (\x,0.40);
+    \node[below, font=\footnotesize] at (\x,0.28) {\x};
+  }
+  \node[below, font=\footnotesize] at (200,-0.04) {denoising step};
+\end{tikzpicture}

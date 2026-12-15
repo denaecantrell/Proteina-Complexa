@@ -1,0 +1,21 @@
+\begin{tikzpicture}[x=0.0255cm, y=1cm, line cap=round]
+  \draw[black, dashed, line width=0.5pt] (100,0.52) -- (100,2.18);
+  \node[above, font=\footnotesize] at (100,2.20) {fork at step $t$};
+
+  \draw[cDot, line width=1.3pt] (0,1.30) -- (100,1.30);
+  \foreach \yend in {1.96,1.63,1.30,0.97,0.64} {
+    \draw[cDot, line width=1.2pt]
+      (100,1.30) .. controls (170,1.30) and (260,\yend) .. (390,\yend);
+    \fill[cDot] (390,\yend) circle (2.6pt);
+  }
+  \fill[cDot] (0,1.30) circle (2.6pt);
+  \fill[cDot] (100,1.30) circle (2.6pt);
+  \node[anchor=west, font=\footnotesize, text=cDot] at (410,1.30) {five sister branches};
+
+  \draw[black, line width=0.6pt] (0,0.30) -- (400,0.30);
+  \foreach \x in {0,100,200,300,400} {
+    \draw[black, line width=0.6pt] (\x,0.30) -- (\x,0.40);
+    \node[below, font=\footnotesize] at (\x,0.28) {\x};
+  }
+  \node[below, font=\footnotesize] at (200,-0.04) {denoising step};
+\end{tikzpicture}

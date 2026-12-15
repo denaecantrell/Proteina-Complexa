@@ -1,0 +1,17 @@
+\begin{tikzpicture}[x=0.0255cm, y=1cm, line cap=round]
+  \draw[cDot, line width=1.3pt] (0,1.00) .. controls (200,1.06) .. (390,1.16);
+  \fill[cDot] (0,1.00) circle (2.6pt);
+
+  \fill[cDot] (420,1.16) circle (3.0pt);
+  \node[anchor=west, font=\footnotesize] at (442,1.16) {scored once, at the end};
+
+  \node[anchor=west, font=\footnotesize] at (0,1.78) {noise};
+  \node[anchor=east, font=\footnotesize] at (400,1.78) {design};
+
+  \draw[black, line width=0.6pt] (0,0.40) -- (400,0.40);
+  \foreach \x in {0,100,200,300,400} {
+    \draw[black, line width=0.6pt] (\x,0.40) -- (\x,0.50);
+    \node[below, font=\footnotesize] at (\x,0.38) {\x};
+  }
+  \node[below, font=\footnotesize] at (200,0.06) {denoising step};
+\end{tikzpicture}
