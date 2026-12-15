@@ -15,6 +15,7 @@ it compiles without the data present. `pdflatex <name>.tex` regenerates the PDF.
                            commitment points
     fig6_placement.tex     unique successes against matched compute, five arms
     fig7_inversion.tex     passing designs against unique successes, five arms
+    table_schedules.tex    searches, passing and unique designs per arm
 
 ## What each one shows
 
@@ -59,6 +60,11 @@ move in opposite directions: `late` returns the most designs that pass and the
 fewest distinct ones, 1869 against 34 on the easy target, where `early` returns
 479 and 57. A schedule that forks after the fold is fixed refines one binder
 many times over rather than finding new ones.
+
+**table_schedules** The same five arms as counts, split by target, in the order
+the branch points fall. It is a `tabular` only and needs `booktabs` in the
+preamble of whatever includes it. Read it by column rather than by row: passing
+designs rise from early to late while unique ones fall, on both targets.
 
 ## proteins/
 
