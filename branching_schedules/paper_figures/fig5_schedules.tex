@@ -1,12 +1,4 @@
-\documentclass[11pt]{standalone}
-\usepackage{tikz}
-\definecolor{cDot}{HTML}{4472C4}
-\definecolor{cBand}{HTML}{BDD0EC}
-\definecolor{cBand2}{HTML}{E4EBF6}
-
-\begin{document}
 \begin{tikzpicture}[x=0.0255cm, y=1cm, line cap=round]
-
   \fill[cBand2] (139,-2.55) rectangle (301,0.52);
   \fill[cBand, opacity=0.75] (118,-2.55) rectangle (139,0.52);
 
@@ -35,6 +27,4 @@
   \node[below, font=\small] at (200,-3.52) {denoising step};
   \node[below, font=\footnotesize, align=left] at (200,-3.95)
     {step 0 is the initial sample, not a fork};
-
 \end{tikzpicture}
-\end{document}

@@ -1,23 +1,15 @@
-\documentclass[11pt]{article}
-\usepackage[a4paper,landscape,margin=0.4in]{geometry}
-\usepackage{pgfplots}
-\pgfplotsset{compat=1.18}
-\usepgfplotslibrary{groupplots}
-\pagestyle{empty}
-\definecolor{cA}{HTML}{1F4E79}\definecolor{cB}{HTML}{2E75B6}\definecolor{cC}{HTML}{8FB8DE}
-\definecolor{cD}{HTML}{A32020}\definecolor{cE}{HTML}{E08A8A}
-\pgfplotsset{
-  q/.style={width=10.4cm, height=7.0cm, xlabel={A100-hours},
-    xmin=0, tick align=outside, tick pos=left, axis line style={black}, tick style={black},
-    label style={font=\small}, tick label style={font=\footnotesize}},
-  base/.style = {line width=1.1pt, mark size=2.2pt},
-  tA/.style={base,color=cA,mark=*,         mark options={fill=cA,draw=black,line width=0.4pt}},
-  tB/.style={base,color=cB,mark=square*,   mark options={fill=cB,draw=black,line width=0.4pt}},
-  tC/.style={base,color=cC,mark=triangle*, mark options={fill=cC,draw=black,line width=0.4pt}},
-  tD/.style={base,color=cD,mark=diamond*,  mark options={fill=cD,draw=black,line width=0.4pt}},
-  tE/.style={base,color=cE,mark=pentagon*, mark options={fill=cE,draw=black,line width=0.4pt}},
-}
-\begin{document}\thispagestyle{empty}\begin{center}\begin{tikzpicture}
+\begin{tikzpicture}
+  \pgfplotsset{
+    q/.style={width=10.4cm, height=7.0cm, xlabel={A100-hours},
+      xmin=0, tick align=outside, tick pos=left, axis line style={black}, tick style={black},
+      label style={font=\small}, tick label style={font=\footnotesize}},
+    base/.style = {line width=1.1pt, mark size=2.2pt},
+    tA/.style={base,color=cA,mark=*,         mark options={fill=cA,draw=black,line width=0.4pt}},
+    tB/.style={base,color=cB,mark=square*,   mark options={fill=cB,draw=black,line width=0.4pt}},
+    tC/.style={base,color=cC,mark=triangle*, mark options={fill=cC,draw=black,line width=0.4pt}},
+    tD/.style={base,color=cD,mark=diamond*,  mark options={fill=cD,draw=black,line width=0.4pt}},
+    tE/.style={base,color=cE,mark=pentagon*, mark options={fill=cE,draw=black,line width=0.4pt}},
+  }
     \begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, q]
       \nextgroupplot[title={\small 02\_PDL1 (easy)}, ylabel={unique successes}, ymin=0, ymax=62,
         xmax=3.6,
@@ -37,4 +29,4 @@
         \addplot[tE] coordinates {(0.327,0) (0.605,1) (0.860,2) (1.165,2) (1.389,3) (1.676,3) (1.997,3) (2.295,4) (2.576,6) (2.839,7) (3.111,8) (3.388,8)};
         \addplot[tD] coordinates {(0.238,0) (0.520,1) (0.782,2) (1.019,2) (1.284,3) (1.471,3) (1.709,4) (1.947,5) (2.170,5) (2.432,6) (2.631,6) (2.873,6) (3.040,7) (3.291,7) (3.525,7)};
     \end{groupplot}
-\end{tikzpicture}\end{center}\end{document}
+\end{tikzpicture}

@@ -4,8 +4,25 @@ Figures and structures for the write-up. Each is built from a results CSV that
 one of the task folders produced; nothing here reads `inference/` directly, so
 the whole folder rebuilds from the committed results.
 
-Every figure is a standalone pgfplots source with the coordinates inlined, so
-it compiles without the data present. `pdflatex <name>.tex` regenerates the PDF.
+Every figure is a pgfplots fragment with the coordinates inlined, so it draws
+without the data present. Each `.tex` is a bare `tikzpicture` meant to be pulled
+into a document whose preamble carries `preamble.tex`:
+
+    \input{preamble.tex}                     once, in the preamble
+    \begin{figure}\centering
+      \resizebox{\linewidth}{!}{\input{fig6_placement.tex}}
+      \caption{...}
+    \end{figure}
+
+The `\resizebox` matters: the two-panel figures are about 22 cm wide and overrun
+a normal text block without it. Each figure's pgfplots styles sit inside its own
+`tikzpicture` rather than in a preamble, because several of them define `q` and
+`tA` to `tE` with different axis labels and a shared definition would silently
+relabel the others.
+
+`all_figures.tex` draws all seven and the table on their own pages, which is how
+to check a change: `pdflatex all_figures.tex`. The PDFs and PNGs here were
+rendered before the split into fragments and are what the slides use.
 
     fig1_commitment.tex    binder RMSD and sequence distance against fork step
     fig2_frames.tex        the same RMSD in the target frame and superposed
@@ -16,6 +33,8 @@ it compiles without the data present. `pdflatex <name>.tex` regenerates the PDF.
     fig6_placement.tex     unique successes against matched compute, five arms
     fig7_inversion.tex     passing designs against unique successes, five arms
     table_schedules.tex    searches, passing and unique designs per arm
+    preamble.tex           packages and colours the fragments expect
+    all_figures.tex        draws all of the above, for checking
 
 ## What each one shows
 
