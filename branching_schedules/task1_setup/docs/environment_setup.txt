@@ -103,7 +103,15 @@ Use --af2, not --minimal. The --minimal path asserts that jax and friends are
 ABSENT, to confirm a minimal env was not over-installed, so it fails on a full
 install by design.
 
-    source branching_schedules/scripts/gpu_env.sh 0
+Pin one card and restrain JAX first, as the experiment notes also do, since
+the generator and the AF2 reward share the device:
+
+    export CUDA_DEVICE_ORDER=PCI_BUS_ID
+    export CUDA_VISIBLE_DEVICES=GPU-<uuid of a free card>
+    export XLA_PYTHON_CLIENT_PREALLOCATE=false
+    export XLA_PYTHON_CLIENT_MEM_FRACTION=0.3
+    export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
     python env/smoke_test.py --af2 --cuda
 
 Expect it to end with:

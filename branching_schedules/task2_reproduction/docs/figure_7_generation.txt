@@ -126,8 +126,8 @@ a scale of hours.
 
 One target per card, each walking its three algorithms to the budget, with the
 seed varied per repeat and a curve point recorded every GPU-hour. The sweep
-driver belongs in branching_schedules/scripts/ rather than /tmp, so the run is
-reproducible from the repository alone.
+driver is run_figure7.sh, kept beside this note rather than in /tmp, so the run
+is reproducible from the repository alone.
 
 Per (target, algorithm) the loop is:
 

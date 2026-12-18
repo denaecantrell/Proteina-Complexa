@@ -143,16 +143,12 @@ One run, forking at step 100:
         ++generation.dataloader.dataset.nres.nsamples=4 \
         ++seed=12345
 
-The whole sweep, which smoke-tests first and falls back to the beam-based
-version if the fork code fails:
-
-    bash ~/run_probe_sweep.sh <gpu-uuid>
-
-Analysis, CPU only, no GPU needed:
-
-    python branching_schedules/scripts/analyze_commitment.py \
-        --ledger ~/Proteina-Complexa/probe_ledger.csv \
-        -o branching_schedules/results/commitment
+The whole sweep ran from a driver that smoke-tested first and fell back to the
+beam-based version if the fork code failed. That driver and its analysis script
+are not in this repo: this first probe was superseded by the prediction probe
+below, which keeps the model's estimate at the fork and adds the unforked
+control, and only the superseding version is shipped. See "Reproducing the four
+ledgers" at the end for the commands that produce the data actually analysed.
 
 
 Reads and writes
@@ -163,8 +159,10 @@ Reads and writes
             ckpts/, community_models/                   model weights
     writes  inference/<run>/job_*/<job>.pdb             one complex per design
             inference/<run>/timing_0.csv                per-run timing
-            probe_ledger.csv                            target, step, seed, run
-            branching_schedules/results/commitment*.csv the measured curves
+            ledgers/paired_{a,b}.csv                    target, step, seed, run
+            ledgers/paired_fine_{a,b}.csv               the finer early steps
+            results/reference.csv                       the measured curves
+            results/reference_pooled.csv                pooled by target class
 
 Design names carry the lineage, and this is how siblings are recovered:
 
@@ -194,6 +192,38 @@ is exactly this failure.
 
 Reported as the mean over pairs per sibling set, then the mean and standard
 error over the 20 sets at each branch step.
+
+
+Why pairwise rather than against one reference
+----------------------------------------------
+
+The table also carries radius, seqid_ref, jac_ref and iseq_ref, which measure
+each sibling against the unforked continuation of the step-350 run. Those
+columns are computed and no figure plots them. Three reasons.
+
+The question is about an ensemble. "When does the backbone commit" asks how
+much the continuations of x_t can still differ from each other, which is a
+property of the conditional distribution p(x_400 | x_t). The mean pairwise
+distance estimates that directly. A distance to one nominated member mixes the
+spread of the ensemble with that member's own deviation from its centre.
+
+No member is privileged. Forking tiles the state into a larger batch and
+changes how the sampler chunks its work, so the unforked continuation is
+another draw from the same distribution rather than the trajectory the fork
+departed from. Treating it as ground truth would assert a status it does not
+have; it is a fifth sibling, and is counted as one.
+
+The reference sits at a different branch step. It comes from the step-350 run,
+so radius answers how far a design forked at step t lands from a near-converged
+one. That is a convergence question and a useful one, which is what makes
+ctrl@350 serviceable as an A*, but it is not the commitment question.
+
+The choice does not change the answer. Across steps 10 to 300 the two track
+each other at spread/radius = 1.241 +- 0.030 on the easy targets and 1.226 +-
+0.039 on the hard ones, near enough constant that the curves differ by a scale
+factor. Both first fall below 1.5 A at step 150 on both target classes, so the
+commitment step is the same either way. The argument above is about what the
+number means, not about which conclusion it supports.
 
 
 Validation that the fork works
@@ -227,7 +257,8 @@ five targets target_input says A and the two happen to agree:
     05_CD45       A1-88                    88             88
     27_HER2_AAV   C23-101,C111-268        237            237, written as A
 
-target_chains() in analyze_commitment.py and analyze_figure7.py derives the
+target_chains() in analyze_figure7.py, and in the probe analysis that
+preceded analyze_reference.py, derives the
 chain to strip from that string, so for 27_HER2_AAV it stripped chain C, which
 does not exist in the output, and compared the 237-residue target alongside the
 60-residue binder. Four fifths of the compared atoms were identical in every
@@ -376,11 +407,10 @@ alongside the fraction. Binder length varies between trajectories from 60 to
 about 190 residues, so a fraction hides whether 0.5 identity means ten
 substitutions or seventy.
 
-    python branching_schedules/scripts/analyze_properties.py \
-        --ledger branching_schedules/ledgers/probe_ledger.csv \
-        -o properties_commitment
+The Hamming counts are columns of the same table analyze_reference.py writes,
+so no separate properties pass is needed.
 
-Primitives shared with the other analyses live in scripts/binder_geometry.py,
+Primitives shared with the other analyses live in common/binder_geometry.py,
 including the length-based target identification described above, so the
 chain-id error cannot recur in new work.
 
@@ -425,9 +455,9 @@ the search scored every final sample with AF2 on the way out. The ipAE and
 pLDDT are already in rewards_*.csv in each run directory and need no evaluate
 stage and no GPU. Hydrogen bonds come from the same coordinates.
 
-    python branching_schedules/scripts/analyze_quality.py \
-        --ledger branching_schedules/ledgers/probe_ledger.csv \
-        -o quality_commitment
+    python ../task3_q2_quality/analyze_quality.py \
+        --ledger ../task3_q2_quality/ledgers/paired_all.csv \
+        -o quality_paired
 
 ipAE is stored scaled: the af2folding_i_pae column times 31 is angstroms, and
 the success criterion is 7 A. Hydrogen bonds are Kabsch-Sander backbone bonds
@@ -499,3 +529,47 @@ Cost
 4 hours 42 minutes on one RTX 6000 Ada (49 GB), 50 runs, about 5 minutes each.
 Peak memory 44.9 GB of 49, so this does not share a card. All 50 runs exited
 zero.
+
+
+Reproducing the four ledgers
+----------------------------
+
+run_prediction_probe.sh takes one GPU UUID and reads STEPS_OVERRIDE,
+TARGETS_OVERRIDE, LEDGER_NAME, SEED_BASE and RUN_PREFIX from the environment.
+The sweep was split four ways, by target across two cards and by step list
+across two passes:
+
+    LEDGER_NAME=paired_a.csv      SEED_BASE=9100000 \
+    TARGETS_OVERRIDE="01_PD1 02_PDL1 04_IFNAR2" \
+    STEPS_OVERRIDE="25 50 75 100 150 200 250 300 325 350" \
+        bash run_prediction_probe.sh <gpu-uuid>
+
+    LEDGER_NAME=paired_b.csv      SEED_BASE=9200000 \
+    TARGETS_OVERRIDE="05_CD45 27_HER2_AAV" \
+    STEPS_OVERRIDE="25 50 75 100 150 200 250 300 325 350" \
+        bash run_prediction_probe.sh <gpu-uuid>
+
+    LEDGER_NAME=paired_fine_a.csv SEED_BASE=9100000 \
+    TARGETS_OVERRIDE="01_PD1 02_PDL1 04_IFNAR2" \
+    STEPS_OVERRIDE="10 35 60 90" \
+        bash run_prediction_probe.sh <gpu-uuid>
+
+    LEDGER_NAME=paired_fine_b.csv SEED_BASE=9200000 \
+    TARGETS_OVERRIDE="05_CD45 27_HER2_AAV" \
+    STEPS_OVERRIDE="10 35 60 90" \
+        bash run_prediction_probe.sh <gpu-uuid>
+
+The fine passes must reuse the seed base of the coarse pass they extend. The
+seed is what makes a target's fourteen fork points cut one trajectory, so a
+different base would produce fourteen unrelated curves and the paired design
+would be lost.
+
+That is 70 runs, 5 targets by 14 steps. Each run carries nsamples 4, so it
+yields four independent origins, and each origin forks into four siblings plus
+the unforked continuation: 70 * 4 * 5 = 1400 designs.
+
+Analysis reads all four at once, comma separated, and is CPU only:
+
+    python analyze_reference.py \
+        --ledger ledgers/paired_a.csv,ledgers/paired_b.csv,\
+ledgers/paired_fine_a.csv,ledgers/paired_fine_b.csv -o reference

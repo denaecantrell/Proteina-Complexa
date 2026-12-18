@@ -10,15 +10,15 @@
 # batch and changes how the sampler chunks its work, and the control is what
 # shows that this is inert.
 #
-# Smoke-tests first and refuses to start the sweep otherwise. Unlike
-# run_probe_sweep.sh there is no fallback algorithm to drop to, so a failed
+# Smoke-tests first and refuses to start the sweep otherwise. Here
+# there is no fallback algorithm to drop to, so a failed
 # smoke test releases the card rather than spending hours on a probe that is
 # not measuring what it claims.
 #
-# usage: run_pred_sweep.sh <gpu-uuid>
+# usage: run_prediction_probe.sh <gpu-uuid>
 
 set -uo pipefail
-GPU="${1:?usage: run_pred_sweep.sh <gpu-uuid>}"
+GPU="${1:?usage: run_prediction_probe.sh <gpu-uuid>}"
 REPO="$HOME/Proteina-Complexa"
 STEPS=(${STEPS_OVERRIDE:-25 50 75 100 150 200 250 300 325 350})
 TARGETS=(${TARGETS_OVERRIDE:-02_PDL1 04_IFNAR2 01_PD1 05_CD45 27_HER2_AAV})

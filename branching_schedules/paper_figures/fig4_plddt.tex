@@ -16,7 +16,8 @@
     tD/.style={base,color=cD,mark=diamond*,  mark options={fill=cD,draw=black,line width=0.4pt}},
     tE/.style={base,color=cE,mark=pentagon*, mark options={fill=cE,draw=black,line width=0.4pt}},
   }
-    \begin{axis}[q, ylabel={pLDDT $\;\uparrow$ better}, ymin=0.775, ymax=0.895,
+    \begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, q]
+      \nextgroupplot[ylabel={pLDDT $\;\uparrow$ better}, ymin=0.775, ymax=0.895,
         ytick={0.78,0.80,0.82,0.84,0.86,0.88},
         legend style={at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none,
                       font=\small, column sep=1.4em}]
@@ -26,5 +27,12 @@
         \addplot[base,color=cMean,mark=o,mark options={fill=white,draw=cMean}] coordinates {(10,0.8031) +- (0,0.0180) (25,0.8095) +- (0,0.0168) (35,0.8204) +- (0,0.0166) (50,0.8071) +- (0,0.0204) (60,0.8118) +- (0,0.0185) (75,0.8095) +- (0,0.0186) (90,0.8087) +- (0,0.0172) (100,0.8121) +- (0,0.0193) (150,0.8118) +- (0,0.0182) (200,0.8123) +- (0,0.0186) (250,0.8091) +- (0,0.0240) (300,0.8074) +- (0,0.0256) (325,0.8068) +- (0,0.0258) (350,0.8071) +- (0,0.0258)};
         \addplot[base,color=cBest,mark=*,mark options={fill=cBest,draw=black,line width=0.4pt}] coordinates {(10,0.8702) +- (0,0.0140) (25,0.8660) +- (0,0.0153) (35,0.8760) +- (0,0.0121) (50,0.8574) +- (0,0.0192) (60,0.8622) +- (0,0.0158) (75,0.8709) +- (0,0.0146) (90,0.8509) +- (0,0.0139) (100,0.8593) +- (0,0.0150) (150,0.8437) +- (0,0.0157) (200,0.8451) +- (0,0.0129) (250,0.8236) +- (0,0.0236) (300,0.8171) +- (0,0.0253) (325,0.8079) +- (0,0.0257) (350,0.8081) +- (0,0.0257)};
         \legend{mean of the five sisters, best of the five sisters}
-    \end{axis}
+      \nextgroupplot[ylabel={spread of pLDDT among sisters}, ymin=0, ymax=0.085,
+        ytick={0,0.02,0.04,0.06,0.08},
+        legend style={at={(0.97,0.97)}, anchor=north east, draw=none, font=\small,
+                      cells={anchor=west}}]
+        \addplot[base,color=cB,mark=square*,mark options={fill=cB,draw=black,line width=0.4pt}] coordinates {(10,0.0559) +- (0,0.0082) (25,0.0450) +- (0,0.0076) (35,0.0361) +- (0,0.0103) (50,0.0462) +- (0,0.0097) (60,0.0355) +- (0,0.0070) (75,0.0371) +- (0,0.0064) (90,0.0235) +- (0,0.0046) (100,0.0266) +- (0,0.0050) (150,0.0185) +- (0,0.0046) (200,0.0146) +- (0,0.0028) (250,0.0113) +- (0,0.0021) (300,0.0053) +- (0,0.0022) (325,0.0006) +- (0,0.0001) (350,0.0006) +- (0,0.0001)};
+        \addplot[base,color=cD,mark=diamond*,mark options={fill=cD,draw=black,line width=0.4pt}] coordinates {(10,0.0532) +- (0,0.0143) (25,0.0568) +- (0,0.0103) (35,0.0733) +- (0,0.0170) (50,0.0464) +- (0,0.0091) (60,0.0576) +- (0,0.0156) (75,0.0674) +- (0,0.0205) (90,0.0499) +- (0,0.0170) (100,0.0424) +- (0,0.0146) (150,0.0388) +- (0,0.0114) (200,0.0416) +- (0,0.0177) (250,0.0179) +- (0,0.0037) (300,0.0098) +- (0,0.0053) (325,0.0012) +- (0,0.0003) (350,0.0012) +- (0,0.0003)};
+        \legend{easy targets, hard targets}
+    \end{groupplot}
 \end{tikzpicture}
