@@ -1,7 +1,7 @@
 \begin{tikzpicture}
   \pgfplotsset{
-    q/.style={width=8.4cm, height=6.2cm, xlabel={GPU Hours},
-      xmin=0, xmax=4.1, ymin=0, xtick={0,1,2,3,4},
+    q/.style={width=8.4cm, height=6.2cm, xlabel={GPU hours},
+      xmin=0, xmax=4.4, ymin=0, xtick={0,1,2,3,4},
       tick align=outside, tick pos=left, axis line style={black}, tick style={black},
       grid=both, minor tick num=1,
       major grid style={line width=0.4pt, draw=black!14},
@@ -20,7 +20,7 @@
         legend style={at={(1.10,1.03)}, anchor=south, legend columns=3,
                       draw=none, font=\small, column sep=1.3em}]
         \node[anchor=north west, font=\small] at (axis cs:0.12,40.5) {Easy target (02\_PDL1)};
-        \addplot[sBN] coordinates {(0.597,3) (1.548,11) (2.963,20) (5.245,41)};
+        \addplot[sBN] coordinates {(0.597,3) (1.548,11) (2.963,20)};
         \addplot[sBS] coordinates {(0.355,7) (0.684,12) (1.024,15) (1.357,20) (1.675,21) (2.056,24) (2.374,26) (2.691,26) (2.984,29) (3.429,34) (3.834,36) (4.166,38)};
         \addplot[sFK] coordinates {(0.355,6) (0.665,8) (1.013,17) (1.373,21) (1.712,23) (2.011,23) (2.358,27) (2.733,33) (3.078,36) (3.387,36) (3.669,35) (3.961,38) (4.245,39)};
         \legend{Best-of-$N$, Beam Search, Feynman--Kac Steering}
