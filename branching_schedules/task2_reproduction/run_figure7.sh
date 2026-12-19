@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# Matched-budget sweep for the Figure 7 subset.
-#
-# Each (target, algorithm) pair gets the same wall-clock budget and repeats its
-# search until that budget is spent, which is how the paper normalises compute.
-# Each repeat is one point on the scaling curve.
-#
-# The pipeline config pins seed: 5, so every repeat must override it. Without
-# that, repeats regenerate byte-identical structures and the unique-success
-# curve goes flat while the raw count climbs.
-#
-# usage: run_figure7.sh <gpu-uuid> <budget-seconds> <target> [target...]
+# Experiment: Task 2, reproduce the Figure 7 test-time scaling curves.
+# Description: Matched wall-clock budget per target and algorithm, repeating the search until spent.
+# To run: bash run_figure7.sh <gpu-uuid> <budget-seconds> <target> [target...]
 
 set -uo pipefail
 

@@ -1,41 +1,7 @@
 #!/usr/bin/env bash
-# Does a branch point placed after the backbone has committed buy anything?
-#
-# The commitment probe puts binder backbone divergence below the 1.5 A success
-# threshold somewhere between steps 75 and 150, while sequence identity keeps
-# climbing until roughly step 300. If that is the whole story, the interior
-# branch points of a late schedule can only reshuffle sequence over a fold that
-# is already fixed, and the unique-success count should barely move relative to
-# an early schedule that spends the same compute.
-#
-# Both schedules keep the checkpoint at step 0. Beam search draws its initial
-# population there, and dropping it leaves nothing to branch from, so the
-# contrast here is in the three interior checkpoints only.
-#
-# step_checkpoints is shared by every search algorithm (search.step_checkpoints),
-# not nested under beam_search, so the override path carries no algorithm name.
-# beam_search.py reads it at search.get("step_checkpoints") and requires the last
-# entry to equal nsteps, which is why both schedules end at 400.
-#
-# Designs per repeat are N * W * (B * S + 1) with S = len(step_checkpoints) - 1.
-# Both schedules have five entries, so S = 4 as in the uniform baseline and all
-# three arms produce the same number of designs over the same number of search
-# steps. Only the placement differs.
-#
-# A late branch has less trajectory left to integrate, so a late repeat is
-# cheaper than an early one and the two schedules cannot be compared repeat for
-# repeat. Compute is matched the way run_figure7.sh matches it: a fixed
-# wall-clock budget per cell, repeating the search until that budget is spent.
-#
-# The uniform schedule [0, 100, 200, 300, 400] is deliberately not re-run. It is
-# the Figure 7 beam-search curve, and the default budget below is the 14997 s
-# the easy panel spent, so that baseline comes for free. 05_CD45 was the hard
-# panel and ran to 14655 s, close enough to share the same budget.
-#
-# The pipeline config pins seed: 5. Every repeat must override it or the repeats
-# regenerate identical structures and unique successes go flat.
-#
-# usage: run_schedule_placement.sh <gpu-uuid> <budget-seconds> [target...]
+# Experiment: Q3, does branch placement change what the search finds.
+# Description: Runs one branching schedule to a fixed wall-clock budget, repeating the search until spent.
+# To run: SCHED_NAMES_OVERRIDE=early SCHED_STEPS_OVERRIDE="[0,25,50,100,400]" bash run_schedule_placement.sh <gpu-uuid> <budget-seconds> <target>
 
 set -uo pipefail
 

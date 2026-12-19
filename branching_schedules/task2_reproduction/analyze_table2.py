@@ -23,9 +23,7 @@ def row(d):
     # stored as a literal "(ratio, n_clusters, n_items)"
     _, uniq, succ = ast.literal_eval(x["_res_diversity_foldseek_binder_successful_self"])
 
-    # generate-only runs write total_time; generate+evaluate runs write
-    # generation_time AND a total_time that includes evaluation. The paper's
-    # Time column is generation only, so prefer generation_time.
+    # prefer generation_time; total_time includes evaluation, the paper's column does not
     t = glob.glob(f"{REPO}/inference/*{tgt}_table2_{tgt}/timing_*.csv")
     per_sample = None
     if t:

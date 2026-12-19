@@ -1,12 +1,19 @@
 # Branching schedules
 
-Where to place branch points in a Proteina-Complexa beam search, and why.
+Where to place branch points in a Proteina-Complexa beam search.
 
 A beam search splits a denoising trajectory at a few checkpoints, folds every
 candidate with AF2, keeps the best and continues. The checkpoints are a free
-parameter; the default is `[0, 100, 200, 300]` of 400 steps. Task 3 measures
-when a design stops changing, then asks whether moving the checkpoints before
-that point changes what the search finds.
+parameter; the default the paper used is `[0, 100, 200, 300]` of 400 steps. 
+Task 3 measures when a design stops changing, then analyzes whether moving the 
+checkpoints before that point changes what the search finds.
+
+![Beam search: a trajectory is branched at each checkpoint, every candidate is
+rolled out and scored, and the best are kept](paper_figures/fig_beam_search.png)
+
+The default spacing puts two of its three interior checkpoints after the
+backbone has already settled, where a branch can only reshuffle sequence over
+a fold that is fixed.
 
 ## Layout
 
@@ -23,12 +30,9 @@ number is in one place.
     search_algorithms/      the two probes, imported by the model
     common/                 geometry and sequence code shared by the analyses
 
-Runs that did not end up in the write-up are kept outside the repository in
-`~/branching_archive`.
+## Ledgers
 
-## What a ledger is
-
-Runs cost GPU hours, analyses do not, so the two are kept apart. The ledger is
+Runs cost GPU hours, while the analyses do not, so the two are separated. The ledger is
 the index between them. Each runner appends one line per run:
 
     target,branch_step,seed,elapsed_s,run_name,gpu_uuid
@@ -76,7 +80,7 @@ own. That cross-folder path is deliberate: it is what reuse looks like.
     analyze_*.py    ->  <task>/results/*.csv
     plot_*.py       ->  <task>/results/*.png
 
-Runners take a GPU UUID, pin themselves to that card, smoke-test before
+Runners take a GPU UUID, pin themselves to that card, test before
 committing to a sweep, and append one ledger row per run. Nothing downstream
 re-runs the model; every analysis is CPU-only and re-runnable from the ledger.
 
@@ -93,9 +97,11 @@ baseline that `task3_q3_schedule` compares its arms against.
 
 ## task3_q1_commitment
 
-    run_prediction_probe.sh -> ledgers/paired_{a,b}.csv, paired_fine_{a,b}.csv
-    analyze_reference.py    -> results/reference.csv, reference_pooled.csv
-    plot_reference.py       -> results/reference.png
+    run_sister_branches.sh -> ledgers/paired_{a,b}.csv, paired_fine_{a,b}.csv
+    analyze_sisters.py    -> results/sisters.csv, sisters_pooled.csv
+
+![One trajectory forked at step t into five sister branches, each run to
+completion](paper_figures/fig_sister_branches.png)
 
 Five targets, fourteen branch points, one seed per target so every branch
 point cuts the same trajectory. Each run yields five sister designs per
@@ -106,17 +112,21 @@ Backbone settles near step 130, sequence and interface near 300.
 
     run_quality.sh -> ledgers/paired_all.csv -> results/quality_paired.csv
 
-The same 1400 designs, scored rather than compared. The mean is flat in every
+This uses the same 1400 designs as task3_q1_commitment, scored rather than compared. The mean is flat in every
 property; only the spread moves, so the best of five improves by 7.5 A when
 the fork is early.
 
 ## task3_q3_schedule
 
     run_schedule_placement.sh -> ledgers/placement_ledger.csv
-    analyze_placement.py      -> ledgers/placement_combined_<target>.csv
+    run_placement.sh          -> analyze_placement.py
+                              -> ledgers/placement_combined_<target>.csv
                                  results/placement_{easy,hard}_headline.csv
-    run_schedprops.sh         -> results/schedprops_{easy,hard}.csv
-    binder_len.py             -> binder length per arm, printed
+    run_schedprops.sh         -> analyze_schedule_properties.py
+                              -> results/schedprops_{easy,hard}.csv
+
+![The five branching schedules tested, against the measured backbone and ipAE
+commitment points](paper_figures/fig5_schedules.png)
 
 Five schedules at a fixed four-hour budget: early, uniform (default), middle,
 late and dense. Early placement gives 1.5x the unique successes of the default
@@ -128,10 +138,7 @@ target the two are indistinguishable.
 
 The designs themselves are of equal quality whichever arm produced them, so the
 schedules differ in how many distinct binders they find rather than in what
-those binders are like. `binder_len.py` is the control behind that statement:
-the raw backbone H-bond counts differ across arms by as much as 29 per cent,
-which is exactly the spread in binder length, and per residue the arms agree to
-within a few per cent.
+those binders are like.
 
 `analyze_placement.py` imports `analyze_figure7` from `task2_reproduction`
 and reads its baseline ledger from `task2_reproduction/ledgers`, since the
@@ -140,18 +147,15 @@ compute.
 
 ## search_algorithms
 
-`commitment_probe.py` forks a trajectory once and keeps the siblings.
-`commitment_probe_pred.py` adds the model's estimate of the finished design at
-the fork and an unbatched continuation. Both are registered in
-`src/proteinfoundation/search/search_factory.py` as `commitment-probe` and
-`commitment-probe-pred`, and are imported by package path, so moving this
+`sister_branch_probe.py` forks a trajectory once and keeps the siblings,
+together with the model's estimate at the fork and an unbatched continuation.
+It is registered in `src/proteinfoundation/search/search_factory.py` as
+`sister-branch`, and is imported by package path, so moving this
 folder means editing that file.
 
 ## common/binder_geometry.py
 
 Reading a design and splitting binder from target, unaligned and Kabsch RMSD,
-sequence identity and Hamming distance, interface contact maps and their
-Jaccard similarity, interface-restricted sequence distance, and Kabsch-Sander
-hydrogen bond energies. The target chain is identified by matching its
+and sequence identity. The target chain is identified by matching its
 alpha-carbon count to the task's target length rather than by chain letter,
 which is not stable across tasks.

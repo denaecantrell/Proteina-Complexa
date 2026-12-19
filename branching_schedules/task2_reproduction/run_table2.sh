@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Table 2: base generation without optimization, 200 samples per target.
-#
-# generate -> evaluate -> analyze, one target at a time on one pinned GPU.
-#
-# usage: run_table2.sh <gpu-uuid> <nsamples> <target> [target...]
+# Experiment: Task 2, reproduce Table 2.
+# Description: Base generation without optimization, 200 samples per target, on one pinned GPU.
+# To run: bash run_table2.sh <gpu-uuid> <nsamples> <target> [target...]
 
 set -uo pipefail
 
@@ -48,9 +46,7 @@ for T in "${TARGETS[@]}"; do
         ++eval_njobs=1 \
         || { echo "EVALUATE FAILED $T"; continue; }
 
-    # base_config_name=evaluate is required: analyze.py:509 builds its input
-    # filename as binder_results_{config_name}_ and the CLI injects "analyze",
-    # so it looks for a file evaluate never wrote.
+    # base_config_name=evaluate is required or analyze looks for a file evaluate never wrote
     echo "=== $(date -u +%H:%M:%S) $T analyze ==="
     complexa analyze configs/analyze.yaml \
         ++run_name="$RUN" \

@@ -1,16 +1,6 @@
-"""Unique successes per branch-placement arm, against the Figure 7 baseline.
-
-The uniform arm is not re-run: it is the beam-search curve from the Figure 7
-panel for this target, and the sweep used that panel's own budget so the
-comparison is at matched compute.
-
-TARGET, BASE_LEDGER and TAG are read from the environment. MAX_POINTS sets how
-many points on each curve are clustered and defaults to 10; Foldseek reruns
-over the whole accumulated set at each point, so a full curve takes tens of
-minutes while MAX_POINTS=1 gives the endpoints in under a minute.
-
-    TARGET=02_PDL1 BASE_LEDGER=fig7_easy_ledger.csv \
-        TAG=placement_easy_headline python analyze_placement.py
+"""Experiment: Q3, does branch placement change what the search finds.
+Description: Unique successes against compute per schedule; the uniform arm is reused from Figure 7.
+To run: bash run_placement.sh
 """
 
 import os
@@ -53,7 +43,8 @@ print(f"MAX_POINTS={a7.MAX_POINTS}", flush=True)
 
 rows = a7.curve(tmp, TARGET, use_scrmsd=False)
 df = pd.DataFrame(rows)
-out = os.path.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"), f"{TAG}.csv")
+res = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+out = os.path.join(res, f"{TAG}.csv")
 df.to_csv(out, index=False)
 
 print(flush=True)

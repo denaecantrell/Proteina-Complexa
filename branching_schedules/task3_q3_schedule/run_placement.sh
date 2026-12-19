@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Experiment: Q3, does branch placement change what the search finds.
+# Description: Unique successes against compute for every schedule, on both targets.
+# To run: bash run_placement.sh
+
 set -uo pipefail
 export PATH="$HOME/miniconda3/envs/complexa/bin:$PATH"
 cd "$HOME/Proteina-Complexa/branching_schedules/task3_q3_schedule"

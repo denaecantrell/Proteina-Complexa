@@ -49,7 +49,7 @@ slides use; they are not regenerated with the PDFs.
 
 **fig1** Sister divergence against the step at which the trajectory was forked,
 five targets. The backbone crosses 1.5 A between steps 118 and 139; sequence
-does not converge until roughly 300. Data: `task3_q1_commitment/results/reference.csv`.
+does not converge until roughly 300. Data: `task3_q1_commitment/results/sisters.csv`.
 
 **fig2** The same measurement under two conventions. Target frame compares the
 binders as generated, since Proteina-Complexa produces each one in the target's

@@ -1,28 +1,6 @@
-"""Distance from a finished design to the prediction the model held at the fork.
-
-The sibling probe asks whether independent continuations of a trajectory agree
-with each other. This asks the sharper question: at step t the model already
-holds x_1_pred, its own estimate of the finished structure. If the run converges
-to that estimate, the design was decided at t whatever sampling remains.
-
-Three groups leave one job, all descended from a single noise draw:
-
-    -pred{t}           x_1_pred read off at the fork
-    -s{t}to{T}br{k}    n_branch continuations of the forked state
-    -ctrl              the same trajectory continued past t, never tiled
-
-With pin_control_rng the generator state is saved after the first segment and
-restored before the control is continued, so the control consumes the draws an
-uninterrupted run would have taken from t onward and comes out the same at
-every t. Off by default: the branches are what the probe measures, and the
-control is only a reference.
-
-The control is the trajectory itself, carried past t without being forked.
-It is what the run would have produced had nothing branched. Forking tiles the
-state into a batch n_branch times larger, which changes how the sampler chunks
-its work, so a gap between the control and the branches would mean the fork is
-not inert. Being a continuation of the same state, the control is exchangeable
-with any branch, so its distance to them should track the sibling spread.
+"""Experiment: Q1, when the backbone and sequence commit.
+Description: Forks a trajectory at step t into sister branches, with an unforked continuation beside them.
+To run: registered as the sister-branch search algorithm; see run_sister_branches.sh
 """
 
 import torch
@@ -51,18 +29,18 @@ def _restore_rng(state, device):
         torch.cuda.set_rng_state(cuda, device)
 
 
-class CommitmentProbePred(BaseSearch):
+class SisterBranchProbe(BaseSearch):
     """One fork, the prediction at the fork, and an unforked control."""
 
     def search(self, batch: dict) -> dict:
         ctx = self.build_search_context(batch)
-        cfg = self.inf_cfg.search.get("commitment_probe", {})
+        cfg = self.inf_cfg.search.get("sister_branch", {})
         t = cfg.get("branch_step", None)
         n_branch = cfg.get("n_branch", 4)
         with_control = cfg.get("control", True)
         pin_control_rng = cfg.get("pin_control_rng", False)
         if t is None:
-            raise ValueError("commitment_probe requires search.commitment_probe.branch_step")
+            raise ValueError("sister_branch requires search.sister_branch.branch_step")
         if not 0 < t < ctx.nsteps:
             raise ValueError(f"branch_step must lie in (0, {ctx.nsteps}), got {t}")
 
@@ -73,7 +51,7 @@ class CommitmentProbePred(BaseSearch):
         )
         tags = make_initial_search_tags("probe", nsamples)
 
-        logger.info(f"[CommitmentProbePred] nsamples={nsamples}, fork at {t}/{ctx.nsteps}, "
+        logger.info(f"[SisterBranchProbe] nsamples={nsamples}, fork at {t}/{ctx.nsteps}, "
                     f"n_branch={n_branch}, control={with_control}")
 
         sim = dict(
@@ -97,9 +75,7 @@ class CommitmentProbePred(BaseSearch):
                 f"no x_1_pred returned at step {t}; this probe has nothing to measure"
             )
 
-        # The control continues the same trajectory past t without being forked.
-        # Taken here, after the first segment, so it starts from the forked
-        # state rather than from the initial noise.
+        # taken after the first segment so it starts from the forked state
         xc = tile_tensor_dict(xt, 1) if with_control else None
         rng = _rng_state(ctx.device) if with_control and pin_control_rng else None
 
@@ -148,7 +124,7 @@ class CommitmentProbePred(BaseSearch):
         actual = out["coors"].shape[0]
         assert actual == expected, f"Expected {expected} samples, got {actual}"
 
-        logger.info(f"[CommitmentProbePred] Complete | {actual} samples "
+        logger.info(f"[SisterBranchProbe] Complete | {actual} samples "
                     f"({nsamples} pred, {nsamples * n_branch} forks, "
                     f"{nsamples * int(with_control)} control)")
         return {"lookahead": None, "final": out}

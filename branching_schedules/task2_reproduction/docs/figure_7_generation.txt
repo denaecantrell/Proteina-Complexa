@@ -50,8 +50,8 @@ What the paper does
 Measured on an A100.
 
 
-What we are doing differently, and why
---------------------------------------
+What we are doing differently and why we have to :)
+----------------------------------------------------
 
 The difference is entirely compute. The paper's protocol is roughly
 

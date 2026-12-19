@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Experiment: Q2, does forking earlier give better designs.
+# Description: Concatenates the four Q1 ledgers and scores every design.
+# To run: bash run_quality.sh
+
 set -euo pipefail
 export PATH="$HOME/miniconda3/envs/complexa/bin:$PATH"
 cd "$HOME/Proteina-Complexa/branching_schedules/task3_q2_quality"
